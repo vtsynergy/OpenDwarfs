@@ -14,9 +14,9 @@ template <class T> struct DevBuf {
 
 NQueenSolver::NQueenSolver(sycl::queue &q_, int threads, int block_size, bool force_no_atomics) : q(q_)
 {
-	m_bCPU = q.get_device().is_cpu();
+	m_bCPU = false; /* as OpenCL [FIX-OCL-35]: CPU devices run the same persistent-thread atomics kernel as GPUs (was q.get_device().is_cpu() -> FORCE_CPU kernels) */
 	/* the OpenCL host enables global atomics on non-CPU devices that advertise them (NVIDIA does) unless -noatomics */
-	m_bAtomics = !m_bCPU && !force_no_atomics;
+	m_bAtomics = !force_no_atomics;
 	/* [FIX-OCL-34] algorithmic work-group 256 and persistent-thread count 61440 */
 	m_nWorkItems = block_size != 0 ? block_size : DWARF_WG_ALG;
 	m_nThreads = threads != 0 ? threads : 61440;

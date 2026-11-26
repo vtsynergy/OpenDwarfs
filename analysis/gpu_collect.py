@@ -20,6 +20,10 @@ def build_cmd(app, cfg, reps, warm):
     if cfg.startswith("omp-"):
         e["OMP_TARGET_OFFLOAD"] = "MANDATORY"
         cmd = ["make", "-s", "-C", f"{A.HERE}/omp/{a['omp_dir']}", "run", "DEVICE=h100", f"TOOLCHAIN={cfg[4:]}", f"RUN_REPEATS={reps}", f"RUN_WARMUP={warm}"] + a["omp_args"]
+    elif cfg in ("cuda", "sycl", "openacc"):
+        d = a["ocl_dir"]
+        if cfg == "openacc": d = d.replace("sparse-linear-algebra/SPMV", "sparse-linear-algebra/spmv").replace("n-body-methods/gem", "n-body-methods/gem-dwarf")
+        cmd = ["make", "-s", "-C", f"{A.HERE}/{cfg}/{d}", "run", "GPU_INDEX=0", f"DWARF_REPEATS={reps}", f"DWARF_WARMUP={warm}", f"RUN_ARGS={a['ocl_args']}"] + (["ACC_TARGET=gpu"] if cfg == "openacc" else []) + (["SYCL_DEVICE=gpu"] if cfg == "sycl" else [])
     else:
         cmd = ["make", "-s", "-C", f"{A.HERE}/opencl/{a['ocl_dir']}", "run", "OCL_VENDOR=nvidia", "GPU_INDEX=0", f"DWARF_REPEATS={reps}", f"DWARF_WARMUP={warm}", f"RUN_ARGS={a['ocl_args']}"]
     return e, cmd

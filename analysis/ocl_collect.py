@@ -67,11 +67,19 @@ def main():
                 if int(t[2]) >= 0: win += spans
                 spans = []
     part = BG.partition(ivs, kiv, [], window_iv=win or None); nreps_p = o.reps if win else nreps
+    inwin = {}
+    if win and os.path.exists(tl):
+        wm = sorted(win)
+        for line in open(tl):
+            t = line.split()
+            if t and t[0] == "C" and any(a <= int(t[2]) <= b for a, b in wm):
+                n = names.get(int(t[1])); d = inwin.setdefault(n, [0, 0]); d[0] += 1; d[1] += int(t[4]) if len(t) > 4 else 0
+    timed_work = {n: dict(calls_per_rep=v[0] / nreps_p, bytes_per_rep=v[1] / nreps_p) for n, v in inwin.items()}
     bundle = dict(app=o.app, config=o.config, date=time.strftime("%F %T"), reps=o.reps, warmup=o.warmup, wall_ms=float(res["median_ms"]), buckets_ms_per_rep=buckets, bucket_counts_per_rep=counts,
                   kernel_ms_per_rep=per(sum(d["total_ns"] for d in kernels.values())), launches_per_rep=sum(d["instances"] for d in kernels.values()) / nreps,
                   idle_ms_per_rep=per(sum(d["idle_ns"] for d in kernels.values())), api={}, kernels=kernels, memcpy={}, lowered={}, runtime=sh["api"],
                   toolchain=res.get("toolchain", ""), valid=res.get("valid", ""), events_without_profile=sh.get("events_without_profile", 0),
-                  partition_ms_per_rep={k: v / 1e6 / nreps_p for k, v in part["buckets_ns"].items()}, window_ms_per_rep=part["window_ns"] / 1e6 / nreps_p, window_is_timed_region=bool(win), init_in_window_ms=part["init_in_window_ns"] / 1e6)
+                  partition_ms_per_rep={k: v / 1e6 / nreps_p for k, v in part["buckets_ns"].items()}, window_ms_per_rep=part["window_ns"] / 1e6 / nreps_p, window_is_timed_region=bool(win), timed_work=timed_work, init_in_window_ms=part["init_in_window_ns"] / 1e6)
     json.dump(bundle, open(os.path.join(o.out, tag + ".bundle.json"), "w"), indent=1)
     print(f"{tag}: wall={bundle['wall_ms']:.3f} ms  kernel(dev)={bundle['kernel_ms_per_rep']:.3f}  device_idle={bundle['idle_ms_per_rep']:.3f} ms/rep  launches/rep={bundle['launches_per_rep']:.0f}  valid={bundle['valid']}  ({time.time()-t0:.0f}s)")
 main()

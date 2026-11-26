@@ -8,7 +8,8 @@ APPS = "spmv bfs crc nw srad cfd kmeans nqueens hmm swat tdm gem fft lud".split(
 CFGS = ["omp-clang", "omp-nvhpc", "opencl"]
 EXTRA = "opencl-intel"
 rows = list(csv.DictReader(open(raw)))
-if any(r["config"] == EXTRA for r in rows): CFGS = CFGS + [EXTRA]
+CFGS = CFGS + [c for c in (EXTRA, "openacc", "cuda", "sycl") if any(r["config"] == c for r in rows)]
+def on_device(c, d): return any(r["config"] == c and r["device"] == d for r in rows)
 med = collections.defaultdict(list); stat = collections.defaultdict(collections.Counter)
 for r in rows:
     k = (r["app"], r["device"], r["config"]); stat[k][r["status"]] += 1
@@ -32,7 +33,7 @@ with open(os.path.join(out, "results.csv"), "w", newline="") as f:
     for d in ("cpu", "gpu"):
         for a in APPS:
             base = cell(a, d, "omp-clang")
-            for c in [k for k in CFGS if not (k == EXTRA and d == "gpu")]:
+            for c in [k for k in CFGS if k in ("omp-clang", "omp-nvhpc", "opencl") or on_device(k, d)]:
                 x = cell(a, d, c)
                 s = ",".join(f"{k}x{v}" for k, v in sorted(stat.get((a, d, c), {}).items())) or "NOT_RUN"
                 if x:
@@ -51,8 +52,8 @@ L = ["# Final results: speedups pinned to omp-clang (LLVM) = 1.00", "",
 env = os.path.join(out, "environment.txt")
 if os.path.exists(env): L += ["## Environment", "```", open(env).read().strip(), "```", ""]
 for d, o in (("cpu", "PoCL"), ("gpu", "OpenCL NVIDIA")):
-    cf = [k for k in CFGS if not (k == EXTRA and d == "gpu")]
-    nm = {"omp-clang": "omp-clang", "omp-nvhpc": "omp-nvhpc", "opencl": o, EXTRA: "Intel OpenCL"}
+    cf = [k for k in CFGS if k in ("omp-clang", "omp-nvhpc", "opencl") or on_device(k, d)]
+    nm = {"omp-clang": "omp-clang", "omp-nvhpc": "omp-nvhpc", "opencl": o, EXTRA: "Intel OpenCL", "openacc": "OpenACC", "cuda": "CUDA", "sycl": "SYCL"}
     L += [f"## {d.upper()}  (speedup vs omp-clang)", "",
           "| app | " + " | ".join(f"{nm[k]} ms" for k in cf) + " | " + " | ".join(f"{nm[k]} speedup" for k in cf[1:]) + " | status notes |",
           "|---|" + "---:|" * (len(cf) + len(cf) - 1) + "---|"]

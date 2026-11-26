@@ -37,7 +37,14 @@ GPU=$GPU_INDEX
   echo "GPU_NAME=$GPU_NAME GPU_INDEX=$GPU_INDEX NVHPC=$NVHPC_ROOT"; } >> "$OUT/environment.txt" 2>&1
 snap() { local l f o; o=$("$HERE/scripts/system_clear.sh" --gpu $GPU --no-load); l=$(echo "$o" | sed -n 's/.*foreign_cores=\([0-9.]*\).*/\1/p'); f=$(echo "$o" | sed -n 's/.*foreign_procs=\([0-9]*\).*/\1/p'); echo "$l:$f"; }
 [ -s "$OUT/raw.csv" ] || echo "app,device,config,launch,status,median_ms,mean_ms,min_ms,max_ms,foreign_cores_before,foreign_gpu_before,foreign_cores_after,foreign_gpu_after" > "$OUT/raw.csv"
+accdir() { local d=${CDIR[$1]}; d=${d/sparse-linear-algebra\/SPMV/sparse-linear-algebra\/spmv}; [ "$1" = gem ] && d=n-body-methods/gem-dwarf; echo "$d"; }
 # ---- build everything first ----
+for a in $APPS; do
+  [ -e "$OUT/done/$a" ] && continue
+  case " ${CFGS_ARG:-} " in *" openacc "*) for t in gpu multicore; do make -C "$HERE/openacc/$(accdir $a)" build ACC_TARGET=$t >"$OUT/$a.openacc.$t.build.log" 2>&1 || echo "BLOCKED_BUILD openacc $a $t" | tee -a "$OUT/blocked.txt"; done;; esac
+  case " ${CFGS_ARG:-} " in *" cuda "*) make -C "$HERE/cuda/${CDIR[$a]}" build >"$OUT/$a.cuda.build.log" 2>&1 || echo "BLOCKED_BUILD cuda $a" | tee -a "$OUT/blocked.txt";; esac
+  case " ${CFGS_ARG:-} " in *" sycl "*) make -C "$HERE/sycl/${CDIR[$a]}" build >"$OUT/$a.sycl.build.log" 2>&1 || echo "BLOCKED_BUILD sycl $a" | tee -a "$OUT/blocked.txt";; esac
+done
 for a in $APPS; do
   [ -e "$OUT/done/$a" ] && continue
   for tc in clang nvhpc; do for dev in cpu $GPU_NAME; do make -C "$HERE/omp/${ODIR[$a]}" build DEVICE=$dev TOOLCHAIN=$tc >"$OUT/$a.omp-$tc.$dev.build.log" 2>&1 || echo "BLOCKED_BUILD omp-$tc $a $dev" | tee -a "$OUT/blocked.txt"; done; done
@@ -47,6 +54,7 @@ skip=" "
 run_cfg() {  # app dev(cpu|gpu) cfg launch
   local a=$1 dv=$2 cfg=$3 L=$4 key="$1/$2/$3" log="$OUT/$1.$3.$2.$4.log" rc dev b af line st
   [ "$cfg" = opencl-intel ] && [ "$dv" = gpu ] && return   # Intel CPU OpenCL runtime: CPU cells only
+  [ "$cfg" = cuda ] && [ "$dv" = cpu ] && return           # CUDA: GPU cells only
   case "$skip" in *" $key "*) return;; esac
   if [ -n "$DEADLINE" ] && [ "$(date +%s)" -ge "$(date -d "$DEADLINE" +%s)" ]; then echo "$a,$dv,$cfg,$L,SKIPPED_TIME,,,,,,,," >> "$OUT/raw.csv"; return; fi
   grep -q "BLOCKED_BUILD ${cfg%%.*} $a" "$OUT/blocked.txt" 2>/dev/null && return
@@ -55,6 +63,13 @@ run_cfg() {  # app dev(cpu|gpu) cfg launch
   b=$(snap)
   local pin="taskset -c $CPUSET"
   case $cfg in
+    openacc)   # OpenACC tree: GPU or multicore build; multicore uses the same threads/cpuset as every CPU configuration
+      local tgt=gpu; [ $dv = cpu ] && tgt=multicore
+      env ACC_NUM_CORES=$NTHR $pin timeout $TMO make -C "$HERE/openacc/$(accdir $a)" run ACC_TARGET=$tgt GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
+    cuda)
+      env $pin timeout $TMO make -C "$HERE/cuda/${CDIR[$a]}" run GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
+    sycl)      # the CPU device is Intel's CPU runtime, which takes its worker count from the affinity mask
+      env $pin timeout $TMO make -C "$HERE/sycl/${CDIR[$a]}" run SYCL_DEVICE=$dv GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
     omp-clang|omp-nvhpc)
       local tc=${cfg#omp-} dd=cpu off=DISABLED env_extra="OMP_NUM_THREADS=$NTHR OMP_PROC_BIND=close OMP_PLACES=threads"
       [ $dv = gpu ] && { dd=$GPU_NAME; off=MANDATORY; env_extra="OMP_NUM_THREADS=$NTHR"; }
@@ -70,6 +85,7 @@ run_cfg() {  # app dev(cpu|gpu) cfg launch
   if [ $rc = 97 ]; then st=WRONG_DEVICE; skip="$skip$key "
   elif [ $rc = 124 ]; then st=TIMEOUT; skip="$skip$key "
   elif [ -z "$line" ]; then st=BLOCKED_RUNTIME; skip="$skip$key "
+  elif [[ " openacc cuda sycl " == *" $cfg "* ]] && ! { [ "$(f device)" = "$dv" ] || { [ $dv = cpu ] && [ "$(f device)" = multicore ]; }; }; then st=WRONG_DEVICE; skip="$skip$key "
   elif [ "$(f valid)" != 1 ]; then st=FAIL_VALIDATION
   else st=OK; fi
   local lb=${b%%:*} fb=${b##*:} la=${af%%:*} fa=${af##*:}

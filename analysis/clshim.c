@@ -37,16 +37,16 @@ typedef struct { char name[112]; cl_uint dim; size_t g[3], l[3]; unsigned long c
 #define MAXK 512
 static krec_t K[MAXK]; static int nK = 0;
 typedef struct { cl_event ev; int rec; cl_command_queue q; uint64_t t0, t1; } ev_t;
-typedef struct { unsigned char c; uint64_t s, e; } call_t;
+typedef struct { unsigned char c; uint64_t s, e; unsigned long b; } call_t;
 static call_t *CALL = NULL; static size_t nCALL = 0, capCALL = 0;
-static void push_call(int c, uint64_t s, uint64_t e) { if (nCALL == capCALL) { capCALL = capCALL ? capCALL * 2 : 65536; CALL = realloc(CALL, capCALL * sizeof *CALL); } CALL[nCALL].c = (unsigned char)c; CALL[nCALL].s = s; CALL[nCALL].e = e; nCALL++; }
+static void push_call(int c, uint64_t s, uint64_t e) { if (nCALL == capCALL) { capCALL = capCALL ? capCALL * 2 : 65536; CALL = realloc(CALL, capCALL * sizeof *CALL); } CALL[nCALL].c = (unsigned char)c; CALL[nCALL].s = s; CALL[nCALL].e = e; CALL[nCALL].b = 0; nCALL++; }
 static ev_t *EV = NULL; static size_t nEV = 0, capEV = 0; static unsigned long ev_fail = 0;
 #define MAXKH 256
 static struct { cl_kernel k; char name[112]; } KH[MAXKH]; static int nKH = 0;
 
 static inline uint64_t now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec; }
 #define REAL(ret, name, args) static ret (*real_##name) args; if (!real_##name) real_##name = dlsym(RTLD_NEXT, #name)
-static void add(int c, uint64_t ns, unsigned long bytes) { uint64_t e = now(); pthread_mutex_lock(&mu); used = 1; cls[c].count++; cls[c].ns += ns; cls[c].bytes += bytes; push_call(c, e - ns, e); pthread_mutex_unlock(&mu); }
+static void add(int c, uint64_t ns, unsigned long bytes) { uint64_t e = now(); pthread_mutex_lock(&mu); used = 1; cls[c].count++; cls[c].ns += ns; cls[c].bytes += bytes; push_call(c, e - ns, e); CALL[nCALL - 1].b = bytes; pthread_mutex_unlock(&mu); }
 
 static const char *kernel_name(cl_kernel k) {
     REAL(cl_int, clGetKernelInfo, (cl_kernel, cl_kernel_info, size_t, void *, size_t *));
@@ -168,7 +168,7 @@ __attribute__((destructor)) static void report(void) {
     char p2[1100]; snprintf(p2, sizeof p2, "%s.tl", path); FILE *g = fopen(p2, "w");
     if (g) {
         fprintf(g, "# classes:"); for (int c = 0; c < K_NCLASS; c++) fprintf(g, " %d=%s", c, kname[c]); fprintf(g, "\n");
-        for (size_t i = 0; i < nCALL; i++) fprintf(g, "C %d %lu %lu\n", CALL[i].c, (unsigned long)CALL[i].s, (unsigned long)CALL[i].e);
+        for (size_t i = 0; i < nCALL; i++) fprintf(g, "C %d %lu %lu %lu\n", CALL[i].c, (unsigned long)CALL[i].s, (unsigned long)CALL[i].e, CALL[i].b);
         for (size_t i = 0; i < nEV; i++) if (okv[i]) fprintf(g, "E %ld %ld\n", (long)((int64_t)ES[i] + off), (long)((int64_t)EE[i] + off));
         fclose(g);
     }
