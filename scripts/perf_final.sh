@@ -43,6 +43,10 @@ for a in $APPS; do
   [ -e "$OUT/done/$a" ] && continue
   case " ${CFGS_ARG:-} " in *" openacc "*) for t in gpu multicore; do make -C "$HERE/openacc/$(accdir $a)" build ACC_TARGET=$t >"$OUT/$a.openacc.$t.build.log" 2>&1 || echo "BLOCKED_BUILD openacc $a $t" | tee -a "$OUT/blocked.txt"; done;; esac
   case " ${CFGS_ARG:-} " in *" cuda "*) make -C "$HERE/cuda/${CDIR[$a]}" build >"$OUT/$a.cuda.build.log" 2>&1 || echo "BLOCKED_BUILD cuda $a" | tee -a "$OUT/blocked.txt";; esac
+  if [ "$a" = crc ]; then
+    case " ${CFGS_ARG:-} " in *" cuda-lutconst "*) make -C "$HERE/cuda/${CDIR[$a]}" build CRC_LUT=constant >"$OUT/$a.cuda-lutconst.build.log" 2>&1 || echo "BLOCKED_BUILD cuda-lutconst $a" | tee -a "$OUT/blocked.txt";; esac
+    case " ${CFGS_ARG:-} " in *" opencl-lutconst "*) make -C "$HERE/opencl/${CDIR[$a]}" build CRC_LUT=constant >"$OUT/$a.opencl-lutconst.build.log" 2>&1 || echo "BLOCKED_BUILD opencl-lutconst $a" | tee -a "$OUT/blocked.txt";; esac
+  fi
   case " ${CFGS_ARG:-} " in *" sycl "*) make -C "$HERE/sycl/${CDIR[$a]}" build >"$OUT/$a.sycl.build.log" 2>&1 || echo "BLOCKED_BUILD sycl $a" | tee -a "$OUT/blocked.txt";; esac
 done
 for a in $APPS; do
@@ -55,6 +59,9 @@ run_cfg() {  # app dev(cpu|gpu) cfg launch
   local a=$1 dv=$2 cfg=$3 L=$4 key="$1/$2/$3" log="$OUT/$1.$3.$2.$4.log" rc dev b af line st
   [ "$cfg" = opencl-intel ] && [ "$dv" = gpu ] && return   # Intel CPU OpenCL runtime: CPU cells only
   [ "$cfg" = cuda ] && [ "$dv" = cpu ] && return           # CUDA: GPU cells only
+  # labelled design variants, GPU only: crc with the original constant-memory table, swat with the reference's single resident kernel
+  if [[ $cfg == *-lutconst ]]; then { [ "$a" = crc ] && [ "$dv" = gpu ]; } || return 0; fi
+  if [[ $cfg == *-resident ]]; then { [ "$a" = swat ] && [ "$dv" = gpu ]; } || return 0; fi
   case "$skip" in *" $key "*) return;; esac
   if [ -n "$DEADLINE" ] && [ "$(date +%s)" -ge "$(date -d "$DEADLINE" +%s)" ]; then echo "$a,$dv,$cfg,$L,SKIPPED_TIME,,,,,,,," >> "$OUT/raw.csv"; return; fi
   grep -q "BLOCKED_BUILD ${cfg%%.*} $a" "$OUT/blocked.txt" 2>/dev/null && return
@@ -66,6 +73,16 @@ run_cfg() {  # app dev(cpu|gpu) cfg launch
     openacc)   # OpenACC tree: GPU or multicore build; multicore uses the same threads/cpuset as every CPU configuration
       local tgt=gpu; [ $dv = cpu ] && tgt=multicore
       env ACC_NUM_CORES=$NTHR $pin timeout $TMO make -C "$HERE/openacc/$(accdir $a)" run ACC_TARGET=$tgt GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
+    opencl-lutconst)
+      env CUDA_VISIBLE_DEVICES=$GPU $pin timeout $TMO make -C "$HERE/opencl/${CDIR[$a]}" run CRC_LUT=constant OCL_VENDOR=nvidia GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
+    cuda-lutconst)
+      env $pin timeout $TMO make -C "$HERE/cuda/${CDIR[$a]}" run CRC_LUT=constant GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
+    opencl-resident)
+      env SWAT_DESIGN=resident CUDA_VISIBLE_DEVICES=$GPU $pin timeout $TMO make -C "$HERE/opencl/${CDIR[$a]}" run OCL_VENDOR=nvidia GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
+    cuda-resident)
+      env SWAT_DESIGN=resident $pin timeout $TMO make -C "$HERE/cuda/${CDIR[$a]}" run GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
+    sycl-resident)
+      env SWAT_DESIGN=resident $pin timeout $TMO make -C "$HERE/sycl/${CDIR[$a]}" run SYCL_DEVICE=$dv GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
     cuda)
       env $pin timeout $TMO make -C "$HERE/cuda/${CDIR[$a]}" run GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
     sycl)      # the CPU device is Intel's CPU runtime, which takes its worker count from the affinity mask

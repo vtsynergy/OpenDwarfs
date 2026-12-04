@@ -21,7 +21,7 @@ Status: proof of concept (GPU OpenMP pair validated on three apps; OpenCL interp
 | `apps.py` | app registry; re-uses run arguments from `scripts/perf_final.sh` |
 | `gpu_collect.py` | run one OpenMP/CUDA-backed config under Nsight Systems (`--ncu`: per-kernel Nsight Compute counters) -> evidence bundle JSON |
 | `clshim.c` / `ocl_collect.py` | LD_PRELOAD interposer for the OpenCL API (any ICD) + collector: launch shapes, per-API host time, event-profiled kernel time and queued->start latency |
-| `budget.py` / `mark.c` | additive partition of the timed window; the timer-hook library (region marks + profiler capture) |
+| `budget.py` / `mark.c` (build with `-I<cuda>/include`) | additive partition of the timed window; the timer-hook library (region marks + profiler capture) |
 | `cpu_lowered.py` | PoCL vs Intel lowered-code diff for one app: runtime code dumps (PoCL kernel cache, Intel `CL_CONFIG_DUMP_ASM`), static x86 features per kernel, `perf stat` counters (cycles user/kernel, instructions, FP micro-ops by width) restricted to the timed repetitions via the timer hook |
 | `crc_launchsize.py` | launch-size intervention on crc (pages per launch varied at fixed total work) for PoCL / Intel / Intel with the vectorizer off |
 | `pocl_knobs.py` | PoCL code-generation knobs (vector width, work-group method, target CPU, specialization, vectorizer remarks) on kmeans and lud |

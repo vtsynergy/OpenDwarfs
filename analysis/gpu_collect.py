@@ -38,10 +38,10 @@ def main():
     full = dict(os.environ); full.update(env)
     cap = not o.no_capture
     if cap:
-        full.update(LD_PRELOAD=os.path.join(A.HERE, "analysis", "libmark.so"), MARK_PROFILER="1", MARK_OUT="/dev/null/mark")
+        full.update(LD_PRELOAD=os.path.join(A.HERE, "analysis", "libmark.so"), MARK_PROFILER="1", MARK_OUT=os.path.join(os.path.abspath(o.out), tag + ".mark"))
         if o.app in A.ACC_APPS: full["MARK_ACC"] = "1"
     rep = os.path.join(o.out, tag)
-    pre = ["taskset", "-c", A.CPUSET, NSYS, "profile", "-f", "true", "--trace=cuda", "--sample=none", "--cpuctxsw=none", "-o", rep, "--stats=false"] + (["--capture-range=cudaProfilerApi", "--capture-range-end=stop"] if cap else [])
+    pre = ["taskset", "-c", A.CPUSET, NSYS, "profile", "-f", "true", "--trace=cuda,nvtx", "--sample=none", "--cpuctxsw=none", "-o", rep, "--stats=false"] + (["--capture-range=cudaProfilerApi", "--capture-range-end=stop"] if cap else [])
     t0 = time.time(); r = subprocess.run(pre + cmd, env=full, capture_output=True, text=True); log = r.stdout + r.stderr
     open(rep + ".log", "w").write(log)
     m = re.search(r"DWARF_RESULT,.*", log)
@@ -65,7 +65,13 @@ def main():
     for st, en, nb, ck in q(db, "select start,end,bytes,copyKind from CUPTI_ACTIVITY_KIND_MEMCPY"):
         d = mem.setdefault(ck, dict(count=0, total_ns=0, bytes=0)); d["count"] += 1; d["total_ns"] += en - st; d["bytes"] += nb
     kiv = [(r[0], r[1]) for r in q(db, "select start,end from CUPTI_ACTIVITY_KIND_KERNEL")]; civ = [(r[0], r[1]) for r in q(db, "select start,end from CUPTI_ACTIVITY_KIND_MEMCPY")]
-    part = BG.partition(ivs, kiv, civ)
+    # timed window = NVTX ranges "dwarf_region" minus "dwarf_excl" (same clock as the trace); without capture there are none
+    rng = {}
+    for st, en, tx, tid in q(db, "select start,end,text,textId from NVTX_EVENTS"):
+        rng.setdefault(tx if tx is not None else S.get(tid), []).append((st, en))
+    win = BG.subtract(BG.merge(rng.get("dwarf_region", [])), BG.merge(rng.get("dwarf_excl", []))) if cap else []
+    if cap and not win: sys.exit(f"no dwarf_region NVTX ranges in the trace for {tag} (rebuild analysis/libmark.so)")
+    part = BG.partition(ivs, kiv, civ, window_iv=win or None)
     lowered = {}
     if o.config.startswith("omp-"):
         suf = "_h100" if o.config == "omp-clang" else "_h100_nvhpc"
@@ -79,7 +85,7 @@ def main():
                   kernels={k: dict(v, ms_per_rep=per(v["total_ns"]), inst_per_rep=v["instances"] / nreps) for k, v in kern.items()},
                   memcpy={str(k): dict(v, ms_per_rep=per(v["total_ns"]), count_per_rep=v["count"] / nreps) for k, v in mem.items()},
                   lowered=lowered, toolchain=res.get("toolchain", ""), valid=res.get("valid", ""),
-                  partition_ms_per_rep={k: v / 1e6 / nreps for k, v in part["buckets_ns"].items()}, window_ms_per_rep=part["window_ns"] / 1e6 / nreps, init_in_window_ms=part["init_in_window_ns"] / 1e6)
+                  mean_ms=float(res.get("mean_ms", res["median_ms"])), window_is_timed_region=bool(win), partition_ms_per_rep={k: v / 1e6 / nreps for k, v in part["buckets_ns"].items()}, window_ms_per_rep=part["window_ns"] / 1e6 / nreps, init_in_window_ms=part["init_in_window_ns"] / 1e6)
     if o.ncu:
         import csv, io
         bundle["ncu"] = {}

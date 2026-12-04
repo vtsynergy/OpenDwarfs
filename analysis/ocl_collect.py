@@ -55,10 +55,12 @@ def main():
             elif t[0] == "E": kiv.append((int(t[1]), int(t[2])))
     win = []; mk = sorted(glob.glob(base + ".marks.*"), key=os.path.getsize)
     if mk:
-        pend = None; spans = []
+        pend = None; spans = []; excl = []; xs = None
         for line in open(mk[-1]):
             t = line.split()
             if t[0] == "B": pend = int(t[1])
+            elif t[0] == "X": xs = int(t[1])
+            elif t[0] == "x" and xs is not None: excl.append((xs, int(t[1]))); xs = None
             elif t[0] == "E" and pend is not None:
                 if int(t[2]) >= 0: win.append((pend, int(t[1])))
                 pend = None
@@ -66,6 +68,7 @@ def main():
             elif t[0] == "K":
                 if int(t[2]) >= 0: win += spans
                 spans = []
+    if win: win = BG.subtract(BG.merge(win), BG.merge(excl if mk else []))   # remove dwarf_exclude intervals
     part = BG.partition(ivs, kiv, [], window_iv=win or None); nreps_p = o.reps if win else nreps
     inwin = {}
     if win and os.path.exists(tl):
@@ -75,7 +78,7 @@ def main():
             if t and t[0] == "C" and any(a <= int(t[2]) <= b for a, b in wm):
                 n = names.get(int(t[1])); d = inwin.setdefault(n, [0, 0]); d[0] += 1; d[1] += int(t[4]) if len(t) > 4 else 0
     timed_work = {n: dict(calls_per_rep=v[0] / nreps_p, bytes_per_rep=v[1] / nreps_p) for n, v in inwin.items()}
-    bundle = dict(app=o.app, config=o.config, date=time.strftime("%F %T"), reps=o.reps, warmup=o.warmup, wall_ms=float(res["median_ms"]), buckets_ms_per_rep=buckets, bucket_counts_per_rep=counts,
+    bundle = dict(app=o.app, config=o.config, date=time.strftime("%F %T"), reps=o.reps, warmup=o.warmup, wall_ms=float(res["median_ms"]), mean_ms=float(res.get("mean_ms", res["median_ms"])), buckets_ms_per_rep=buckets, bucket_counts_per_rep=counts,
                   kernel_ms_per_rep=per(sum(d["total_ns"] for d in kernels.values())), launches_per_rep=sum(d["instances"] for d in kernels.values()) / nreps,
                   idle_ms_per_rep=per(sum(d["idle_ns"] for d in kernels.values())), api={}, kernels=kernels, memcpy={}, lowered={}, runtime=sh["api"],
                   toolchain=res.get("toolchain", ""), valid=res.get("valid", ""), events_without_profile=sh.get("events_without_profile", 0),

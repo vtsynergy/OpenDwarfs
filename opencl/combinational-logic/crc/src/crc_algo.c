@@ -148,9 +148,22 @@ void setup_device(const char* kernel_file)
 {
 	cl_int err;
 
+#ifdef CRC_LUT_GLOBAL /* [VAR-CRC-LUT] see crc_kernel.cl */
+	program = ocdBuildProgramFromFile(context,device_id,kernel_file, "-D CRC_LUT_GLOBAL");
+#else
 	program = ocdBuildProgramFromFile(context,device_id,kernel_file, NULL);
+#endif
 	kernel_compute = clCreateKernel(program, "crc32_slice8", &err); // Create the compute kernel in the program we wish to run
 	CHKERR(err, "Failed to create a compute kernel!");
+#ifdef CRC_LUT_GLOBAL /* [VAR-CRC-LUT] one global buffer with the table, created once, outside the timed region */
+	{
+		static cl_mem d_lut;
+		d_lut = clCreateBuffer(context, CL_MEM_READ_ONLY | CL_MEM_COPY_HOST_PTR, sizeof(crc32Lookup), (void *)crc32Lookup, &err);
+		CHKERR(err, "Failed to create the lookup-table buffer!");
+		err = clSetKernelArg(kernel_compute, 5, sizeof(cl_mem), &d_lut);
+		CHKERR(err, "Failed to set the lookup-table argument!");
+	}
+#endif
 
 	if(!wg_sizes)
 	{

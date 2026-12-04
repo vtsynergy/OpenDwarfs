@@ -8,7 +8,7 @@ APPS = "spmv bfs crc nw srad cfd kmeans nqueens hmm swat tdm gem fft lud".split(
 CFGS = ["omp-clang", "omp-nvhpc", "opencl"]
 EXTRA = "opencl-intel"
 rows = list(csv.DictReader(open(raw)))
-CFGS = CFGS + [c for c in (EXTRA, "openacc", "cuda", "sycl") if any(r["config"] == c for r in rows)]
+CFGS = CFGS + [c for c in (EXTRA, "openacc", "cuda", "sycl", "opencl-lutglobal", "cuda-lutglobal", "opencl-lutconst", "cuda-lutconst", "opencl-resident", "cuda-resident", "sycl-resident") if any(r["config"] == c for r in rows)]
 def on_device(c, d): return any(r["config"] == c and r["device"] == d for r in rows)
 med = collections.defaultdict(list); stat = collections.defaultdict(collections.Counter)
 for r in rows:
@@ -53,7 +53,7 @@ env = os.path.join(out, "environment.txt")
 if os.path.exists(env): L += ["## Environment", "```", open(env).read().strip(), "```", ""]
 for d, o in (("cpu", "PoCL"), ("gpu", "OpenCL NVIDIA")):
     cf = [k for k in CFGS if k in ("omp-clang", "omp-nvhpc", "opencl") or on_device(k, d)]
-    nm = {"omp-clang": "omp-clang", "omp-nvhpc": "omp-nvhpc", "opencl": o, EXTRA: "Intel OpenCL", "openacc": "OpenACC", "cuda": "CUDA", "sycl": "SYCL"}
+    nm = {"omp-clang": "omp-clang", "omp-nvhpc": "omp-nvhpc", "opencl": o, EXTRA: "Intel OpenCL", "openacc": "OpenACC", "cuda": "CUDA", "sycl": "SYCL", "opencl-lutglobal": "OpenCL (LUT global)", "cuda-lutglobal": "CUDA (LUT global)", "opencl-lutconst": "OpenCL (LUT constant)", "cuda-lutconst": "CUDA (LUT constant)", "opencl-resident": "OpenCL (resident swat)", "cuda-resident": "CUDA (resident swat)", "sycl-resident": "SYCL (resident swat)"}
     L += [f"## {d.upper()}  (speedup vs omp-clang)", "",
           "| app | " + " | ".join(f"{nm[k]} ms" for k in cf) + " | " + " | ".join(f"{nm[k]} speedup" for k in cf[1:]) + " | status notes |",
           "|---|" + "---:|" * (len(cf) + len(cf) - 1) + "---|"]

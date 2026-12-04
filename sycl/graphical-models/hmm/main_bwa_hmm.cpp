@@ -29,7 +29,8 @@ static int g_rep = 0, hmm_valid = 1; /* common timer repetition index / validati
 #define MVMUL_BLOCK_NUM  (64)
 
 static sycl::queue *Q;
-static std::vector<float*> g_scratch_dev, g_scratch_host;   /* dot_production scratch, released outside the timed region */
+/* [FIX-HMM-SCRATCH] one dot-product scratch per run_hmm_bwa call (was allocated per dot_production call; the OpenCL original never released it) */
+static float *g_psum, *g_psum_d;
 
 /* ---- kernels, translated from bwa_hmm_opencl.cl (bodies verbatim). For the 2-D kernels OpenCL dim 0 is SYCL dim 1. ---- */
 #define SDOT_BLOCK_SIZE (128)
@@ -463,9 +464,9 @@ float dot_production(int n, float *paramA, int offsetA, float *paramB, int offse
 	}
 
 	/* for the sum reduction on CPU */
-	float *partialSum = (float*) memalign ( 64,n * sizeof(float));
-
-	float *partialSum_d = dsycl::alloc<float>(q, n);
+	float *partialSum = g_psum;
+	float *partialSum_d = g_psum_d;
+	memset(partialSum, 0, n * sizeof(float));
 
 	/* set partialSum_d to all zeros */
 	dsycl::write(q, partialSum_d, partialSum, sizeof(float) * n);
@@ -480,9 +481,6 @@ float dot_production(int n, float *paramA, int offsetA, float *paramB, int offse
 	{
 		result += partialSum[i];
 	}
-	/* the OpenCL tree never releases these (per call); they are kept here and released after the timed region */
-	g_scratch_dev.push_back(partialSum_d);
-	g_scratch_host.push_back(partialSum);
 
 	return result;
 }
@@ -904,6 +902,8 @@ float run_hmm_bwa(  Hmm *hmm,
 	c_d = dsycl::alloc<float>(q, nstates);
 	ones_n_d = dsycl::alloc<float>(q, nstates);
 	ones_s_d = dsycl::alloc<float>(q, nsymbols);
+	g_psum = (float*) memalign(64, nstates * sizeof(float));
+	g_psum_d = dsycl::alloc<float>(q, nstates);
 
 
 	/* Transfer device data */
@@ -971,9 +971,8 @@ float run_hmm_bwa(  Hmm *hmm,
 	dsycl::read(q, pi, pi_d, sizeof(float) * nstates);
 
 	dwarf_region_end(g_rep);
-	for(float *p_ : g_scratch_dev) dsycl::release(q, p_);
-	for(float *p_ : g_scratch_host) free(p_);
-	g_scratch_dev.clear(); g_scratch_host.clear();
+	dsycl::release(q, g_psum_d);
+	free(g_psum);
 	/* Free memory */
 	free(scale);
 

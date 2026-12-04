@@ -6,13 +6,14 @@ omp-clang at ITS best thread count; (c) apps where a configuration's best thread
 import csv, glob, math, os, re, statistics as st, sys, collections
 d = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "omp", "results")
 APPS = "spmv bfs crc nw srad cfd kmeans nqueens hmm swat tdm gem fft lud".split()
-CFGS = ["omp-clang", "omp-nvhpc", "opencl", "opencl-intel"]; NAME = {"omp-clang": "omp-clang", "omp-nvhpc": "omp-nvhpc", "opencl": "PoCL", "opencl-intel": "Intel OpenCL"}
+CFGS = ["omp-clang", "omp-nvhpc", "opencl", "opencl-intel"]; NAME = {"omp-clang": "omp-clang", "omp-nvhpc": "omp-nvhpc", "opencl": "PoCL", "opencl-intel": "Intel OpenCL", "openacc": "OpenACC", "sycl": "SYCL"}
 cell = collections.defaultdict(list); status = collections.defaultdict(collections.Counter); T = set()
 for f in glob.glob(os.path.join(d, "perf-sweep-t*", "raw.csv")):
     t = int(re.search(r"perf-sweep-t(\d+)", f).group(1)); T.add(t)
     for r in csv.DictReader(open(f)):
         k = (r["app"], r["config"], t); status[k][r["status"]] += 1
         if r["status"] == "OK": cell[k].append(float(r["median_ms"]))
+CFGS += ["openacc", "sycl"]; CFGS = [c for c in CFGS if any(k[1] == c for k in status)]   # only the configurations that were run
 T = sorted(T); ms = {k: st.median(v) for k, v in cell.items()}
 gm = lambda v: math.exp(sum(map(math.log, v)) / len(v)) if v else float("nan")
 fmt = lambda v: "-" if v is None else (f"{v:.3f}" if v < 1 else f"{v:.1f}" if v < 100 else f"{v:.0f}")

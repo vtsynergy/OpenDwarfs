@@ -165,6 +165,124 @@ __global__ void  MatchStringGPUSync(char  *pathFlag,
 	}
 }
 
+/* [VAR-SWAT-DESIGN] one anti-diagonal per launch; the kernel boundary is the barrier */
+__global__ void  MatchStringDiag(char  *pathFlag,
+		char  *extFlag,
+		float *nGapDist,
+		float *hGapDist,
+		float *vGapDist,
+		int   *diffPos,
+		int   *threadNum,
+		int            rowNum,
+		int            columnNum,
+		char  *seq1,
+		char  *seq2,
+		int            blosumWidth,
+		float          openPenalty,
+		float          extensionPenalty,
+		MAX_INFO *maxInfo,
+		float *blosum62D,
+		volatile int *mutexMem, int launchNo, int indexi1, int indexj1, int startPos)
+{
+	int npos, ntablepos, tid;
+	int npreposngap, npreposhgap, npreposvgap;
+	int nLocalID = threadIdx.x;
+	int blockNum = gridDim.x;
+	int blockSize = blockDim.x;
+	int totalThreadNum = blockSize * blockNum;
+	int threadid = blockIdx.x * blockDim.x + threadIdx.x;
+
+	int launchNum = rowNum + columnNum - 1;
+	int indexi, indexj;
+
+	float fdist;
+	float fdistngap, fdisthgap, fdistvgap;
+	float ext_dist;
+	float fmaxdist;
+
+	//__local float temp[5000];
+	//temp[0] = 0.0f;
+
+	
+		for (tid = threadid; tid < threadNum[launchNo]; tid += totalThreadNum)
+		{
+			indexi = indexi1 - tid;
+			indexj = indexj1 + tid;
+
+			npos = startPos + tid;
+
+			npreposhgap = npos - diffPos[launchNo];
+			npreposvgap = npreposhgap - 1;
+			npreposngap = npreposvgap - diffPos[launchNo - 1];
+
+			ntablepos = seq1[indexi] * blosumWidth + seq2[indexj];
+			//ntablepos = seq1C[indexi] * blosumWidth + seq2C[indexj];
+			fdist = blosum62D[ntablepos];
+
+			fmaxdist = nGapDist[npreposngap];
+			fdistngap = fmaxdist + fdist;
+
+			ext_dist  = hGapDist[npreposhgap] - extensionPenalty;
+			fdisthgap = nGapDist[npreposhgap] - openPenalty;
+
+			if (fdisthgap <= ext_dist) 
+			{
+				fdisthgap = ext_dist;
+				extFlag[npreposhgap] = 1;
+			}
+
+			ext_dist  = vGapDist[npreposvgap] - extensionPenalty;
+			fdistvgap = nGapDist[npreposvgap] - openPenalty;
+
+			if (fdistvgap <= ext_dist)
+			{
+				fdistvgap = ext_dist;
+				pathFlag[npreposvgap] += 8;
+			}
+
+			fdistngap = (fdistngap < 0.0f) ? 0.0f : fdistngap;
+			fdisthgap = (fdisthgap < 0.0f) ? 0.0f : fdisthgap;
+			fdistvgap = (fdistvgap < 0.0f) ? 0.0f : fdistvgap;
+
+			hGapDist[npos] = fdisthgap;
+			vGapDist[npos] = fdistvgap;
+
+			//priority 00, 01, 10
+			if (fdistngap >= fdisthgap && fdistngap >= fdistvgap)
+			{
+				fmaxdist = fdistngap;
+				pathFlag[npos] = 2;
+			}
+			else if (fdisthgap >= fdistngap && fdisthgap >= fdistvgap)
+			{
+				fmaxdist = fdisthgap;
+				pathFlag[npos] = 1;
+			}
+			else //fdistvgap >= fdistngap && fdistvgap >= fdisthgap
+			{
+				fmaxdist = fdistvgap;
+				pathFlag[npos] = 3;
+			}
+
+			nGapDist[npos] = fmaxdist;
+
+			//Here, the maximum match distance is 0, which means
+			//previous alignment is useless
+			if (fmaxdist <= 0.00000001f)
+			{
+				pathFlag[npos] = PATH_END;
+			}
+
+			if (maxInfo[threadid].fmaxscore < fmaxdist)
+			{
+				maxInfo[threadid].nposi = indexi + 1;
+				maxInfo[threadid].nposj = indexj + 1;
+				maxInfo[threadid].nmaxpos = npos;
+				maxInfo[threadid].fmaxscore = fmaxdist;
+			}
+		}
+}
+
 __global__ void trace_back2(char *str_npathflagp,
 		char *str_nExtFlagp,
 		int  *ndiffpos,

@@ -178,17 +178,19 @@ static size_t buflen(const float *p) {
   if (p == a_d || p == xi_sum_d) return LA;
   return LB;
 }
+/* [FIX-HMM-SCRATCH] one dot-product scratch per run_hmm_bwa call (was allocated per dot_production call; the OpenCL original never released it) */
+static float *g_psum;
 static float dot_production(int n, float *paramA, int offsetA, float *paramB, int offsetB) {
   float result = 0.0f;
   int i;
   if (n <= 0) return result;
-  float *partialSum = (float *)calloc(n, sizeof(float));  /* set partialSum_d to all zeros */
-#pragma omp target enter data map(to : partialSum[0 : n])
+  float *partialSum = g_psum;
+  memset(partialSum, 0, n * sizeof(float));  /* set partialSum_d to all zeros */
+#pragma omp target update to(partialSum[0 : n])
   (void)buflen;
   k_sdot(n, paramA, offsetA, paramB, offsetB, partialSum);
-#pragma omp target exit data map(from : partialSum[0 : n])
+#pragma omp target update from(partialSum[0 : n])
   for (i = 0; i < n; i++) result += partialSum[i];
-  free(partialSum);
   return result;
 }
 
@@ -337,6 +339,8 @@ static float run_hmm_bwa(Hmm *hmm, Obs *in_obs, int iterations, float threshold)
   size_t AL = ALPHA_LEN;
   int ns = nstates, nsym = nsymbols;
 #pragma omp target enter data map(alloc : a_d[0 : LA], b_d[0 : LB], pi_d[0 : ns], alpha_d[0 : AL], beta_d[0 : AL], gamma_sum_d[0 : ns], xi_sum_d[0 : LA], c_d[0 : ns], ones_n_d[0 : ns], ones_s_d[0 : nsym])
+  g_psum = (float *)malloc(ns * sizeof(float));
+#pragma omp target enter data map(alloc : g_psum[0 : ns])
 
   /* Transfer device data */
   memcpy(a_d, a, sizeof(float) * LA); memcpy(b_d, b, sizeof(float) * LB); memcpy(pi_d, pi, sizeof(float) * nstates);
@@ -373,6 +377,8 @@ static float run_hmm_bwa(Hmm *hmm, Obs *in_obs, int iterations, float threshold)
 
   /* Free memory */
 #pragma omp target exit data map(delete : a_d[0 : LA], b_d[0 : LB], pi_d[0 : ns], alpha_d[0 : AL], beta_d[0 : AL], gamma_sum_d[0 : ns], xi_sum_d[0 : LA], c_d[0 : ns], ones_n_d[0 : ns], ones_s_d[0 : nsym])
+#pragma omp target exit data map(delete : g_psum[0 : ns])
+  free(g_psum);
   free(scale);
   free(a_d); free(b_d); free(pi_d); free(alpha_d); free(beta_d); free(gamma_sum_d); free(xi_sum_d); free(c_d); free(ones_n_d); free(ones_s_d);
   return new_log_lik;

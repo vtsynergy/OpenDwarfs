@@ -1,7 +1,12 @@
 /* CUDA translation of src/crc_kernel.cl ("Slice-by-8"): one page per thread, DWARF_LS threads/block, guard gid < num_items.
  * The lookup table of ../inc/eth_crc32_lut.h is included a second time as a __constant__ device array. */
 #define OPENCL
+/* [VAR-CRC-LUT] default: __constant__ (as the OpenCL kernel); with CRC_LUT_GLOBAL (make CRC_LUT=global): __device__ global memory */
+#ifdef CRC_LUT_GLOBAL
+#define __constant __device__
+#else
 #define __constant __constant__
+#endif
 #define crc32Lookup crc32Lookup_dev
 #include "../inc/eth_crc32_lut.h"
 #undef crc32Lookup

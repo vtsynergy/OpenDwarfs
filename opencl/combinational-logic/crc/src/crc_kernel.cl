@@ -8,11 +8,24 @@
  * the header is now staged next to the kernel by the Makefile. */
 #include "eth_crc32_lut.h"
 
+/* [VAR-CRC-LUT] Table placement variant (not a fix). Default: the 8 KiB table in __constant memory, as upstream.
+ * With CRC_LUT_GLOBAL (make CRC_LUT=global) the host passes the same table as a __global buffer, the placement every other
+ * programming model's translation ends up with; used for matched cross-model comparison. */
+#ifdef CRC_LUT_GLOBAL
+#define LUT(k, i) lut[(k) * 256 + (i)]
+#else
+#define LUT(k, i) crc32Lookup[k][i]
+#endif
+
 __kernel void crc32_slice8(	__global const uint* restrict data, 
 		uint length_bytes, 
 		const uint length_ints,
 		__global uint* restrict res,
-		const uint num_items) /* [FIX-OCL-34] number of valid work-items (pages); global size is padded to a multiple of DWARF_LS */
+		const uint num_items
+#ifdef CRC_LUT_GLOBAL
+		, __global const uint* restrict lut /* [VAR-CRC-LUT] */
+#endif
+		) /* [FIX-OCL-34] number of valid work-items (pages); global size is padded to a multiple of DWARF_LS */
 {
 	__private uint crc;
 	__private uchar* currentChar;
@@ -28,14 +41,14 @@ __kernel void crc32_slice8(	__global const uint* restrict data,
 	{
 		one = data[i++] ^ crc;
 		two = data[i++];
-		crc = crc32Lookup[7][ one      & 0xFF] ^
-			crc32Lookup[6][(one>> 8) & 0xFF] ^
-			crc32Lookup[5][(one>>16) & 0xFF] ^
-			crc32Lookup[4][ one>>24        ] ^
-			crc32Lookup[3][ two      & 0xFF] ^
-			crc32Lookup[2][(two>> 8) & 0xFF] ^
-			crc32Lookup[1][(two>>16) & 0xFF] ^
-			crc32Lookup[0][ two>>24        ];
+		crc = LUT(7, one      & 0xFF) ^
+			LUT(6, (one>> 8) & 0xFF) ^
+			LUT(5, (one>>16) & 0xFF) ^
+			LUT(4, one>>24) ^
+			LUT(3, two      & 0xFF) ^
+			LUT(2, (two>> 8) & 0xFF) ^
+			LUT(1, (two>>16) & 0xFF) ^
+			LUT(0, two>>24);
 		length_bytes -= 8;
 	}
 
@@ -49,7 +62,7 @@ __kernel void crc32_slice8(	__global const uint* restrict data,
 		while (length_bytes && j < 4) 
 		{
 			length_bytes = length_bytes - 1;
-			crc = (crc >> 8) ^ crc32Lookup[0][(crc & 0xFF) ^ currentChar[j]];
+			crc = (crc >> 8) ^ LUT(0, (crc & 0xFF) ^ currentChar[j]);
 			j = j + 1;
 		}
 	}

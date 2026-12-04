@@ -1,3 +1,4 @@
+#include <vector>
 #include "global.h"
 #include "dwarf_sycl.hpp"
 #include "functions.h"
@@ -41,6 +42,10 @@ static inline void barrier_lock_based(sycl::nd_item<1> it, int localID, int goal
 	sycl::group_barrier(it.get_group());
 }
 
+#include <cstring>
+/* [VAR-SWAT-DESIGN] per-diagonal launches with a wait after each (default, the form every model expresses); SWAT_DESIGN=resident keeps the OpenCL reference single resident kernel, =queued waits once at the end */
+static int swat_mode_env() { const char *m = getenv("SWAT_DESIGN"); int d = (!m || !strcmp(m, "diag")) ? 1 : !strcmp(m, "resident") ? 0 : !strcmp(m, "queued") ? 2 : -1; if (d < 0) { fprintf(stderr, "SWAT_DESIGN must be diag, resident or queued\n"); exit(2); } printf("swat design: %s\n", d == 1 ? "diag" : d == 0 ? "resident" : "queued"); return d; }
+static const int swat_mode = swat_mode_env();
 static void MatchStringGPUSync(sycl::queue &q, size_t global, size_t local, char *pathFlag, char *extFlag, float *nGapDist, float *hGapDist,
 		float *vGapDist, int *diffPos, int *threadNum, int rowNum, int columnNum, char *seq1, char *seq2, int blosumWidth,
 		float openPenalty, float extensionPenalty, MAX_INFO *maxInfo, float *blosum62D, int *mutexMem)
@@ -170,6 +175,113 @@ static void MatchStringGPUSync(sycl::queue &q, size_t global, size_t local, char
 		}
 }).wait_and_throw();
 }
+
+/* [VAR-SWAT-DESIGN] one anti-diagonal per launch */
+static sycl::event MatchStringDiag(sycl::queue &q, size_t global, size_t local, char *pathFlag, char *extFlag, float *nGapDist, float *hGapDist,
+		float *vGapDist, int *diffPos, int *threadNum, int rowNum, int columnNum, char *seq1, char *seq2, int blosumWidth,
+		float openPenalty, float extensionPenalty, MAX_INFO *maxInfo, float *blosum62D, int *mutexMem, int launchNo, int indexi1, int indexj1, int startPos)
+{
+	return q.parallel_for<class swat_diag>(sycl::nd_range<1>(global, local), [=](sycl::nd_item<1> it) {
+		int npos, ntablepos, tid;
+		int npreposngap, npreposhgap, npreposvgap;
+		int nLocalID = it.get_local_id(0);
+		int blockNum = it.get_group_range(0);
+		int blockSize = it.get_local_range(0);
+		int totalThreadNum = blockSize * blockNum;
+		int threadid = it.get_global_id(0);
+
+		int launchNum = rowNum + columnNum - 1;
+		int indexi, indexj;
+
+		float fdist;
+		float fdistngap, fdisthgap, fdistvgap;
+		float ext_dist;
+		float fmaxdist;
+
+		//__local float temp[5000];
+		//temp[0] = 0.0f;
+
+		
+		for (tid = threadid; tid < threadNum[launchNo]; tid += totalThreadNum)
+			{
+				indexi = indexi1 - tid;
+				indexj = indexj1 + tid;
+
+				npos = startPos + tid;
+
+				npreposhgap = npos - diffPos[launchNo];
+				npreposvgap = npreposhgap - 1;
+				npreposngap = npreposvgap - diffPos[launchNo - 1];
+
+				ntablepos = seq1[indexi] * blosumWidth + seq2[indexj];
+				//ntablepos = seq1C[indexi] * blosumWidth + seq2C[indexj];
+				fdist = blosum62D[ntablepos];
+
+				fmaxdist = nGapDist[npreposngap];
+				fdistngap = fmaxdist + fdist;
+
+				ext_dist  = hGapDist[npreposhgap] - extensionPenalty;
+				fdisthgap = nGapDist[npreposhgap] - openPenalty;
+
+				if (fdisthgap <= ext_dist) 
+				{
+					fdisthgap = ext_dist;
+					extFlag[npreposhgap] = 1;
+				}
+
+				ext_dist  = vGapDist[npreposvgap] - extensionPenalty;
+				fdistvgap = nGapDist[npreposvgap] - openPenalty;
+
+				if (fdistvgap <= ext_dist)
+				{
+					fdistvgap = ext_dist;
+					pathFlag[npreposvgap] += 8;
+				}
+
+				fdistngap = (fdistngap < 0.0f) ? 0.0f : fdistngap;
+				fdisthgap = (fdisthgap < 0.0f) ? 0.0f : fdisthgap;
+				fdistvgap = (fdistvgap < 0.0f) ? 0.0f : fdistvgap;
+
+				hGapDist[npos] = fdisthgap;
+				vGapDist[npos] = fdistvgap;
+
+				//priority 00, 01, 10
+				if (fdistngap >= fdisthgap && fdistngap >= fdistvgap)
+				{
+					fmaxdist = fdistngap;
+					pathFlag[npos] = 2;
+				}
+				else if (fdisthgap >= fdistngap && fdisthgap >= fdistvgap)
+				{
+					fmaxdist = fdisthgap;
+					pathFlag[npos] = 1;
+				}
+				else //fdistvgap >= fdistngap && fdistvgap >= fdisthgap
+				{
+					fmaxdist = fdistvgap;
+					pathFlag[npos] = 3;
+				}
+
+				nGapDist[npos] = fmaxdist;
+
+				//Here, the maximum match distance is 0, which means
+				//previous alignment is useless
+				if (fmaxdist <= 0.00000001f)
+				{
+					pathFlag[npos] = PATH_END_K;
+				}
+
+				if (maxInfo[threadid].fmaxscore < fmaxdist)
+				{
+					maxInfo[threadid].nposi = indexi + 1;
+					maxInfo[threadid].nposj = indexj + 1;
+					maxInfo[threadid].nmaxpos = npos;
+					maxInfo[threadid].fmaxscore = fmaxdist;
+				}
+			}
+	});
+}
+
 
 static void trace_back2(sycl::queue &q, char *str_npathflagp, char *str_nExtFlagp, int *ndiffpos, char *instr1D, char *instr2D,
 		char *outstr1, char *outstr2, MAX_INFO *strMaxInfop, int mfThreadNum)
@@ -596,8 +708,20 @@ int main(int argc, char ** argv)
 		timerStart();
 
 		/* [FIX-OCL-34] ALGORITHMIC: MatchStringGPUSync keeps blockNum x blockSize = 14 x 64 resident workers (per-worker max tracking, lock-based global barrier) */
+		if (swat_mode == 0) {
 		MatchStringGPUSync(q, mfThreadNum, blockSize, pathFlagD, extFlagD, nGapDistD, hGapDistD, vGapDistD, diffPosD, threadNumD, rowNum, columnNum,
 				seq1D, seq2D, nblosumWidth, openPenalty, extensionPenalty, maxInfoD, blosum62D, mutexMem);
+		} else {
+			int i1 = -1, j1 = 0, noff = 0, sp = 2 * COALESCED_OFFSET;
+			for (int ln = 2; ln < launchNum; ln++) {
+				if (ln < rowNum) i1++; else if (ln == rowNum) { i1++; noff = 1; } else j1++;
+				sycl::event ev = MatchStringDiag(q, mfThreadNum, blockSize, pathFlagD, extFlagD, nGapDistD, hGapDistD, vGapDistD, diffPosD, threadNumD, rowNum, columnNum,
+						seq1D, seq2D, nblosumWidth, openPenalty, extensionPenalty, maxInfoD, blosum62D, mutexMem, ln, i1, j1, sp);
+				if (swat_mode == 1) ev.wait_and_throw();
+				sp += diffPos[ln + 1] + noff;
+			}
+			q.wait_and_throw();
+		}
 
 		//record time
 		timerEnd();

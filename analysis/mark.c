@@ -1,11 +1,13 @@
 /* libmark.so -- defines the timer's optional dwarf_probe_mark() hook (common/dwarf_timer.h).
  *   - logs every region/span event with the host monotonic clock to $MARK_OUT.<pid> ("B ns", "E ns rep", "S ns", "K ns rep");
  *   - MARK_PROFILER=1: calls cuProfilerStart at the first timed repetition and cuProfilerStop after the last one (for `nsys --capture-range=cudaProfilerApi`).
- * Build: gcc -shared -fPIC -O2 -o libmark.so mark.c -ldl.  Needs DWARF_WARMUP / DWARF_REPEATS in the environment (the same values given to the app). */
+ *   - pushes NVTX ranges "dwarf_region" (timed region or span) and "dwarf_excl" (excluded interval), recorded by the profiler on its own clock.
+ * Build: gcc -shared -fPIC -O2 -I<cuda>/include -o libmark.so mark.c -ldl.  Needs DWARF_WARMUP / DWARF_REPEATS in the environment (the same values given to the app). */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <string.h>
+#include <nvtx3/nvToolsExt.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -32,9 +34,11 @@ void dwarf_probe_mark(int kind, int rep) {
     if (!F) { const char *b = getenv("MARK_OUT"); char p[1024]; snprintf(p, sizeof p, "%s.%d", b ? b : "mark", (int)getpid()); F = fopen(p, "w"); }
     int warm = geti("DWARF_WARMUP", 0), reps = geti("DWARF_REPEATS", 1), pr = geti("MARK_PROFILER", 0) || (getenv("MARK_PERF_CTL") != NULL);
     unsigned long t = now();
-    if (kind == 1) { if (F) fprintf(F, "B %lu\n", t); if (pr && !started && nbegin == warm && getenv("MARK_ACC") == NULL) { prof(1); started = 1; } nbegin++; }
-    else if (kind == 0) { if (F) fprintf(F, "E %lu %d\n", t, rep); if (pr && !stopped && rep == reps - 1) { prof(0); stopped = 1; } }
-    else if (kind == 2) { if (F) fprintf(F, "S %lu\n", t); }
+    if (kind == 1) { if (F) fprintf(F, "B %lu\n", t); if (pr && !started && nbegin == warm && getenv("MARK_ACC") == NULL) { prof(1); started = 1; } nbegin++; nvtxRangePushA("dwarf_region"); }
+    else if (kind == 0) { nvtxRangePop(); if (F) fprintf(F, "E %lu %d\n", t, rep); if (pr && !stopped && rep == reps - 1) { prof(0); stopped = 1; } }
+    else if (kind == 2) { nvtxRangePop(); if (F) fprintf(F, "S %lu\n", t); }
+    else if (kind == 4) { nvtxRangePushA("dwarf_excl"); if (F) fprintf(F, "X %lu\n", t); }
+    else if (kind == 5) { nvtxRangePop(); if (F) fprintf(F, "x %lu\n", t); }
     else if (kind == 3) { if (F) fprintf(F, "K %lu %d\n", t, rep); if (pr && !started && rep == -1) { prof(1); started = 1; } if (pr && !stopped && rep == reps - 1) { prof(0); stopped = 1; } }
     if (F) fflush(F);
 }

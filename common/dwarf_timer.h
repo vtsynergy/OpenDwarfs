@@ -49,7 +49,7 @@ extern "C" {
 #endif
 
 /* Optional measurement hook: defined only by a preloaded analysis library (analysis/libmark.so); absent = no-op.
- * kind: 1 = region/span begin, 0 = region end (rep given), 2 = accumulate-span end, 3 = accumulate commit (rep given). */
+ * kind: 1 = region/span begin, 0 = region end (rep given), 2 = accumulate-span end, 3 = accumulate commit (rep given), 4 / 5 = excluded interval begin / end. */
 /* looked up once with dlsym (a weak reference is dropped by nvc/nvc++); never defined unless analysis/libmark.so is preloaded */
 static inline void dwarf__probe(int kind, int rep) {
   static int looked = 0; static void (*fn)(int, int) = 0;
@@ -103,8 +103,8 @@ static inline void dwarf_region_begin(void) {
   dwarf__s.t0 = dwarf_now_ms();
 }
 /* Exclude a host-only step (e.g. quality metrics) that sits inside a timed region: its duration is removed from the current repetition. */
-static inline void dwarf_exclude_begin(void) { dwarf__s.t1 = dwarf_now_ms(); }
-static inline void dwarf_exclude_end(void) { dwarf__s.t0 += dwarf_now_ms() - dwarf__s.t1; }
+static inline void dwarf_exclude_begin(void) { dwarf__probe(4, 0); dwarf__s.t1 = dwarf_now_ms(); }
+static inline void dwarf_exclude_end(void) { dwarf__s.t0 += dwarf_now_ms() - dwarf__s.t1; dwarf__probe(5, 0); }
 static inline void dwarf_region_end(int rep) {
   double dt = dwarf_now_ms() - dwarf__s.t0;
   dwarf__probe(0, rep);

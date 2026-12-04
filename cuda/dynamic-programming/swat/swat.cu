@@ -5,6 +5,12 @@
 #include "dwarf_timer.h"
 #define AOCL_ALIGNMENT 64
 #include "swat_kernel.cuh"
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+/* [VAR-SWAT-DESIGN] per-diagonal launches with a wait after each (default, the form every model expresses); SWAT_DESIGN=resident keeps the OpenCL reference single resident kernel, =queued waits once at the end */
+static int swat_mode_env() { const char *m = getenv("SWAT_DESIGN"); int d = (!m || !strcmp(m, "diag")) ? 1 : !strcmp(m, "resident") ? 0 : !strcmp(m, "queued") ? 2 : -1; if (d < 0) { fprintf(stderr, "SWAT_DESIGN must be diag, resident or queued\n"); exit(2); } printf("swat design: %s\n", d == 1 ? "diag" : d == 0 ? "resident" : "queued"); return d; }
+static const int swat_mode = swat_mode_env();
 
 /*************************************************************
  **************** Version 1 **********************************
@@ -338,9 +344,22 @@ int main(int argc, char ** argv)
 		timerStart();
 
 		/* ALGORITHMIC shape: blockNum x blockSize = 14 x 64 resident workers (per-worker max tracking, lock-based global barrier) */
+		if (swat_mode == 0) {
 		MatchStringGPUSync<<<(unsigned int)(mfThreadNum / blockSize), (unsigned int)blockSize>>>(pathFlagD, extFlagD, nGapDistD, hGapDistD, vGapDistD,
 				diffPosD, threadNumD, rowNum, columnNum, seq1D, seq2D, nblosumWidth, openPenalty, extensionPenalty, maxInfoD, blosum62D, mutexMem);
 		CUDA_SYNC_LAUNCH();
+		} else {
+			int i1 = -1, j1 = 0, noff = 0, sp = 2 * COALESCED_OFFSET_K;
+			for (int ln = 2; ln < launchNum; ln++) {
+				if (ln < rowNum) i1++; else if (ln == rowNum) { i1++; noff = 1; } else j1++;
+				MatchStringDiag<<<(unsigned int)(mfThreadNum / blockSize), (unsigned int)blockSize>>>(pathFlagD, extFlagD, nGapDistD, hGapDistD, vGapDistD,
+						diffPosD, threadNumD, rowNum, columnNum, seq1D, seq2D, nblosumWidth, openPenalty, extensionPenalty, maxInfoD, blosum62D, mutexMem, ln, i1, j1, sp);
+				CUDA_CHECK_LAUNCH();
+				if (swat_mode == 1) CUDA_CHECK(cudaDeviceSynchronize());
+				sp += diffPos[ln + 1] + noff;
+			}
+			CUDA_CHECK(cudaDeviceSynchronize());
+		}
 
 		//record time
 		timerEnd();

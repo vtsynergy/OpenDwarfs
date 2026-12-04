@@ -150,6 +150,9 @@ float *ones_s_d;                    /* Length <symbols> array of 1s on GPU */
 /*   returns single-precision dot product                               */
 /*                                                                      */
 /************************************************************************/
+/* [FIX-HMM-SCRATCH] one dot-product scratch per run_hmm_bwa call (was allocated per dot_production call; the OpenCL original never released it) */
+static float *g_psum, *g_psum_d;
+
 float dot_production(int n, float *paramA, int offsetA, float *paramB, int offsetB)
 {
 	float result = 0.0f;
@@ -171,10 +174,9 @@ float dot_production(int n, float *paramA, int offsetA, float *paramB, int offse
 	}
 
 	/* for the sum reduction on CPU */
-	float *partialSum = (float*) memalign ( AOCL_ALIGNMENT,n * sizeof(float));
-
-	float *partialSum_d;
-	CUDA_CHECK(cudaMalloc((void**)&partialSum_d, sizeof(float) * n));
+	float *partialSum = g_psum;
+	float *partialSum_d = g_psum_d;
+	memset(partialSum, 0, n * sizeof(float));
 
 	/* set partialSum_d to all zeros */
 	CUDA_CHECK(cudaMemcpy(partialSum_d, partialSum, sizeof(float) * n, cudaMemcpyHostToDevice));
@@ -611,6 +613,8 @@ float run_hmm_bwa(  Hmm *hmm,
 	CUDA_CHECK(cudaMalloc((void**)&c_d, sizeof(float) * nstates));
 	CUDA_CHECK(cudaMalloc((void**)&ones_n_d, sizeof(float) * nstates));
 	CUDA_CHECK(cudaMalloc((void**)&ones_s_d, sizeof(float) * nsymbols));
+	g_psum = (float*) memalign(64, nstates * sizeof(float));
+	CUDA_CHECK(cudaMalloc((void**)&g_psum_d, sizeof(float) * nstates));
 
 	/* Transfer device data */
 	CUDA_CHECK(cudaMemcpy(a_d, a, sizeof(float) * nstates * nstates, cudaMemcpyHostToDevice));
@@ -696,6 +700,8 @@ float run_hmm_bwa(  Hmm *hmm,
 	cudaFree(c_d);
 	cudaFree(ones_n_d);
 	cudaFree(ones_s_d);
+	cudaFree(g_psum_d);
+	free(g_psum);
 
 
 

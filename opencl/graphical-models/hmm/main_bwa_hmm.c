@@ -285,6 +285,10 @@ cl_mem ones_s_d;                    /* Length <symbols> array of 1s on GPU */
 /*   returns single-precision dot product                               */
 /*                                                                      */
 /************************************************************************/
+/* [FIX-HMM-SCRATCH] one dot-product scratch per run_hmm_bwa call (was allocated per dot_production call; the OpenCL original never released it) */
+static float *g_psum;
+static cl_mem g_psum_d;
+
 float dot_production(int n, cl_mem paramA, int offsetA, cl_mem paramB, int offsetB)
 {
 	float result = 0.0f;
@@ -307,11 +311,9 @@ float dot_production(int n, cl_mem paramA, int offsetA, cl_mem paramB, int offse
 	}
 
 	/* for the sum reduction on CPU */
-	float *partialSum = (float*) memalign ( AOCL_ALIGNMENT,n * sizeof(float));
-
-	cl_mem partialSum_d;
-	partialSum_d = clCreateBuffer(context, CL_MEM_READ_WRITE|CL_MEM_BANK_1_ALTERA, sizeof(float) * n, NULL, NULL);
-	CHECK_NULL_ERROR(commands, "partialSum_d");
+	float *partialSum = g_psum;
+	cl_mem partialSum_d = g_psum_d;
+	memset(partialSum, 0, n * sizeof(float));
 
 	/* set partialSum_d to all zeros */
 	errNum = clEnqueueWriteBuffer(commands, partialSum_d, CL_TRUE, 0,  sizeof(float) * n, partialSum, 0, NULL, &ocdTempEvent);
@@ -1015,6 +1017,9 @@ float run_hmm_bwa(  Hmm *hmm,
 	c_d = clCreateBuffer(context, CL_MEM_READ_WRITE|CL_MEM_BANK_2_ALTERA, sizeof(float) * nstates, NULL, NULL);
 	ones_n_d = clCreateBuffer(context, CL_MEM_READ_WRITE|CL_MEM_BANK_1_ALTERA, sizeof(float) * nstates, NULL, NULL);
 	ones_s_d = clCreateBuffer(context, CL_MEM_READ_WRITE|CL_MEM_BANK_2_ALTERA, sizeof(float) * nsymbols, NULL, NULL);
+	g_psum = (float*) memalign(AOCL_ALIGNMENT, nstates * sizeof(float));
+	g_psum_d = clCreateBuffer(context, CL_MEM_READ_WRITE|CL_MEM_BANK_1_ALTERA, sizeof(float) * nstates, NULL, NULL);
+	CHECK_NULL_ERROR(commands, "partialSum_d");
 
 	CHECK_NULL_ERROR( a_d, "Error creating buffer for a_d");
 	CHECK_NULL_ERROR( b_d, "Error creating buffer for  b_d");
@@ -1138,6 +1143,8 @@ float run_hmm_bwa(  Hmm *hmm,
 	clReleaseMemObject(c_d);
 	clReleaseMemObject(ones_n_d);
 	clReleaseMemObject(ones_s_d);
+	clReleaseMemObject(g_psum_d);
+	free(g_psum);
 
 
 

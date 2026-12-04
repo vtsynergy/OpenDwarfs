@@ -47,8 +47,23 @@ The timed region is the device work: buffer creation (where it can be repeated),
 including small host steps interleaved with them. Program build/JIT, device discovery and file I/O are outside it. Where the one-time
 upload of read-only data cannot be repeated cheaply (tdm), it is outside the region; see the comment in each source file.
 
+## Common designs (one design per application that every programming model can express)
+* `[FIX-HMM-SCRATCH]` (hmm, all five trees): the dot-product scratch buffer is allocated once per `run_hmm_bwa` call, with the model
+  buffers. Before, every `dot_production` call allocated its own, and this OpenCL tree never released it. The per-call zero upload and
+  read-back are unchanged.
+* swat and crc: see Variants below. Their defaults changed so that all five models run the same design.
+
 ## Not fixed (flagged)
 * hmm: `mat_vec_mul('N', ...)` in `estimate_b` is a no-op (only `'n'`/`'t'` are handled) and the B matrix is indexed as
   [symbol][state] by kernels that assume the other layout; it affects only the re-estimated model, not the printed log-likelihood.
   Changing it needs the author's intent, so it is left as is and the OpenMP translation reproduces it.
 * fft: the 2-D path (`--2D`) was not checked or timed.
+
+
+## Variants (not fixes)
+* `[VAR-CRC-LUT]` (crc, also in `cuda/`): the 8 KiB lookup table is in global memory by default, as in the OpenMP, OpenACC and SYCL
+  versions. `make CRC_LUT=constant` keeps the original constant-memory placement (build directory `build-lutconstant`). Output is
+  identical; on the H100 the placement changes the kernel time severalfold.
+* `[VAR-SWAT-DESIGN]` (swat, also in `cuda/` and `sycl/`): by default each anti-diagonal is one launch followed by a wait, the form
+  OpenMP and OpenACC use. `SWAT_DESIGN=resident` keeps the original single kernel with resident work-groups and a lock-based global
+  barrier; `SWAT_DESIGN=queued` launches per diagonal and waits once at the end. Score and traceback matrices are byte-identical.

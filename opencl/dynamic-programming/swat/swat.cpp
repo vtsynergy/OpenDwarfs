@@ -10,6 +10,12 @@
 #include "../../include/rdtsc.h"
 #include "../../include/common_args.h"
 #include "dwarf_timer.h"
+#include <string.h>
+#include <stdlib.h>
+static cl_kernel hDiagKernel;
+/* [VAR-SWAT-DESIGN] per-diagonal launches with a wait after each (default, the form every model expresses); SWAT_DESIGN=resident keeps the OpenCL reference single resident kernel, =queued waits once at the end */
+static int swat_mode_env() { const char *m = getenv("SWAT_DESIGN"); int d = (!m || !strcmp(m, "diag")) ? 1 : !strcmp(m, "resident") ? 0 : !strcmp(m, "queued") ? 2 : -1; if (d < 0) { fprintf(stderr, "SWAT_DESIGN must be diag, resident or queued\n"); exit(2); } printf("swat design: %s\n", d == 1 ? "diag" : d == 0 ? "resident" : "queued"); return d; }
+static const int swat_mode = swat_mode_env();
 #define AOCL_ALIGNMENT 64
 
 /*************************************************************
@@ -165,6 +171,7 @@ int main(int argc, char ** argv)
 	CHKERR(err, "Build program error");
 
 
+	hDiagKernel = clCreateKernel(hProgram, "MatchStringDiag", &err); if (err != CL_SUCCESS) { fprintf(stderr, "no diag kernel %d\n", err); exit(1); }
 	hMatchStringKernel = clCreateKernel(hProgram, "MatchStringGPUSync", &err);
 	CHKERR(err, "Create MatchString kernel error");
 	hTraceBackKernel = clCreateKernel(hProgram, "trace_back2", &err);
@@ -516,9 +523,44 @@ int main(int argc, char ** argv)
 		CHKERR(err, "Set match string argument error!");
 
 		/* [FIX-OCL-34] ALGORITHMIC: MatchStringGPUSync keeps blockNum x blockSize = 14 x 64 resident workers (per-worker max tracking, lock-based global barrier); same numbers as omp/ */
+		if (swat_mode == 0) {
 		err = clEnqueueNDRangeKernel(commands, hMatchStringKernel, 1, NULL, &mfThreadNum,
 				&blockSize, 0, NULL, &ocdTempEvent);
 		clFinish(commands);
+		} else {
+		err  = clSetKernelArg(hDiagKernel, 0, sizeof(cl_mem), (void *)&pathFlagD);
+		err |= clSetKernelArg(hDiagKernel, 1, sizeof(cl_mem), (void *)&extFlagD);
+		err |= clSetKernelArg(hDiagKernel, 2, sizeof(cl_mem), (void *)&nGapDistD);
+		err |= clSetKernelArg(hDiagKernel, 3, sizeof(cl_mem), (void *)&hGapDistD);
+		err |= clSetKernelArg(hDiagKernel, 4, sizeof(cl_mem), (void *)&vGapDistD);
+		err |= clSetKernelArg(hDiagKernel, 5, sizeof(cl_mem), (void *)&diffPosD);
+		err |= clSetKernelArg(hDiagKernel, 6, sizeof(cl_mem), (void *)&threadNumD);
+		err |= clSetKernelArg(hDiagKernel, 7, sizeof(cl_int), (void *)&rowNum);
+		err |= clSetKernelArg(hDiagKernel, 8, sizeof(cl_int), (void *)&columnNum);
+		err |= clSetKernelArg(hDiagKernel, 9, sizeof(cl_mem), (void *)&seq1D);
+		err |= clSetKernelArg(hDiagKernel, 10, sizeof(cl_mem), (void *)&seq2D);	
+		err |= clSetKernelArg(hDiagKernel, 11, sizeof(cl_int), (void *)&nblosumWidth);
+		err |= clSetKernelArg(hDiagKernel, 12, sizeof(cl_float), (void *)&openPenalty);
+		err |= clSetKernelArg(hDiagKernel, 13, sizeof(cl_float), (void *)&extensionPenalty);
+		err |= clSetKernelArg(hDiagKernel, 14, sizeof(cl_mem), (void *)&maxInfoD);
+		err |= clSetKernelArg(hDiagKernel, 15, sizeof(cl_mem), (void *)&blosum62D);
+		err |= clSetKernelArg(hDiagKernel, 16, sizeof(cl_mem), (void *)&mutexMem);
+		//err |= clSetKernelArg(hDiagKernel, 17, maxLocalSize, NULL);
+		CHKERR(err, "Set diag argument error!");
+			int i1 = -1, j1 = 0, noff = 0, sp = 2 * COALESCED_OFFSET;
+			for (int ln = 2; ln < launchNum; ln++) {
+				if (ln < rowNum) i1++; else if (ln == rowNum) { i1++; noff = 1; } else j1++;
+				err  = clSetKernelArg(hDiagKernel, 17, sizeof(cl_int), &ln);
+				err |= clSetKernelArg(hDiagKernel, 18, sizeof(cl_int), &i1);
+				err |= clSetKernelArg(hDiagKernel, 19, sizeof(cl_int), &j1);
+				err |= clSetKernelArg(hDiagKernel, 20, sizeof(cl_int), &sp);
+				err |= clEnqueueNDRangeKernel(commands, hDiagKernel, 1, NULL, &mfThreadNum, &blockSize, 0, NULL, NULL);
+				if (err != CL_SUCCESS) { fprintf(stderr, "diag launch failed %d\n", err); exit(1); }
+				if (swat_mode == 1) clFinish(commands);
+				sp += diffPos[ln + 1] + noff;
+			}
+			clFinish(commands);
+		}
 		START_TIMER(ocdTempEvent, OCD_TIMER_KERNEL, "SWAT Kernels", ocdTempTimer)
 		END_TIMER(ocdTempTimer)
 		CHKERR(err, "Launch kernel match string error");
