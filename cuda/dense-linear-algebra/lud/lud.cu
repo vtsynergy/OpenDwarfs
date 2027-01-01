@@ -4,11 +4,32 @@
 #include <stdlib.h>
 #include <assert.h>
 #include <math.h>
+#include <cublas_v2.h>
+#include <cusolverDn.h>
 #include "dwarf_cuda.h"
 #include "lud_kernel.cuh"
 #include "common.h"
 #include "dwarf_timer.h"
 static int lud_valid = 1;
+/* [OPT] CUDAOPT_LUD (branch cuda-optimized): 1 = no wait after each of the 382 launches (results bitwise identical); 2 = cuSOLVER LU without pivoting instead of the three kernels (factors differ in rounding; the
+ * application's own residual check decides).  cuSOLVER is column-major and the matrix here is row-major, so the matrix is transposed into a scratch before and after the factorization (cuBLAS geam). 0 = common design. */
+static int cudaopt_lud() { static int l = -1; if (l < 0) { const char* e = getenv("CUDAOPT_LUD"); l = e ? atoi(e) : 0; } return l; }
+#define OPT_LAUNCH() do { if (cudaopt_lud() >= 1) { CUDA_CHECK_LAUNCH(); } else { CUDA_SYNC_LAUNCH(); } } while (0)
+#define LUD_CUBLAS(call) do { cublasStatus_t s_ = (call); if (s_ != CUBLAS_STATUS_SUCCESS) { fprintf(stdout, "cuBLAS error %d at %s:%d\n", (int)s_, __FILE__, __LINE__); exit(1); } } while (0)
+#define LUD_CUSOLVER(call) do { cusolverStatus_t s_ = (call); if (s_ != CUSOLVER_STATUS_SUCCESS) { fprintf(stdout, "cuSOLVER error %d at %s:%d\n", (int)s_, __FILE__, __LINE__); exit(1); } } while (0)
+static void lud_library(float* d_m, int n)
+{
+	static cublasHandle_t hb; static cusolverDnHandle_t hs; static float *d_t = 0, *work = 0; static int* info = 0; static int ready = 0;
+	if (!ready) {   /* first call is a warm-up repetition: handles, scratch and workspace are created once */
+		int lwork = 0; LUD_CUBLAS(cublasCreate(&hb)); LUD_CUSOLVER(cusolverDnCreate(&hs));
+		CUDA_CHECK(cudaMalloc((void**)&d_t, (size_t)n * n * sizeof(float))); CUDA_CHECK(cudaMalloc((void**)&info, sizeof(int)));
+		LUD_CUSOLVER(cusolverDnSgetrf_bufferSize(hs, n, n, d_t, n, &lwork)); CUDA_CHECK(cudaMalloc((void**)&work, (size_t)lwork * sizeof(float))); ready = 1;
+	}
+	const float one = 1.0f, zero = 0.0f;
+	LUD_CUBLAS(cublasSgeam(hb, CUBLAS_OP_T, CUBLAS_OP_N, n, n, &one, d_m, n, &zero, d_m, n, d_t, n));   /* d_t = A in column-major order */
+	LUD_CUSOLVER(cusolverDnSgetrf(hs, n, n, d_t, n, work, NULL, info));                                   /* NULL pivots: no pivoting, as the kernels */
+	LUD_CUBLAS(cublasSgeam(hb, CUBLAS_OP_T, CUBLAS_OP_N, n, n, &one, d_t, n, &zero, d_t, n, d_m, n));   /* back to row-major: L below the diagonal, U on and above it */
+}
 
 //#define USEGPU 1
 int BLOCK_SIZE = BLOCK_SIZE_K; /* OpenCL halves this only if the device max work-item size is < 256 */
@@ -107,20 +128,22 @@ main ( int argc, char *argv[] )
 	CUDA_CHECK(cudaDeviceSynchronize());
 
 	i=0;
+	if (cudaopt_lud() >= 2) { lud_library(d_m, matrix_dim); } else {
 #ifdef START_POWER
 	for( int iter = 0; iter < 1000; iter++)
 #endif
 		for (i=0; i < matrix_dim-BLOCK_SIZE; i += BLOCK_SIZE) {
 			lud_diagonal<<<1, BLOCK_SIZE>>>(d_m, matrix_dim, i);
-			CUDA_SYNC_LAUNCH();
+			OPT_LAUNCH();
 			unsigned int nb = (matrix_dim-i)/BLOCK_SIZE-1;
 			lud_perimeter<<<nb, BLOCK_SIZE*2>>>(d_m, matrix_dim, i);
-			CUDA_SYNC_LAUNCH();
+			OPT_LAUNCH();
 			lud_internal<<<dim3(nb, nb), dim3(BLOCK_SIZE, BLOCK_SIZE)>>>(d_m, matrix_dim, i);
-			CUDA_SYNC_LAUNCH();
+			OPT_LAUNCH();
 		}
 	lud_diagonal<<<1, BLOCK_SIZE>>>(d_m, matrix_dim, i);
-	CUDA_SYNC_LAUNCH();
+	OPT_LAUNCH();
+	}   /* [OPT-2] */
 
 	CUDA_CHECK(cudaMemcpy(m, d_m, (size_t)matrix_dim*matrix_dim*sizeof(float), cudaMemcpyDeviceToHost));
 	CUDA_CHECK(cudaDeviceSynchronize());

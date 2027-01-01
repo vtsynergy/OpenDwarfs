@@ -23,6 +23,10 @@ CXX         ?= g++
 OPT         ?= -O3
 NVHPC_CUDA_ROOT ?= /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9
 CUDACC      ?= $(NVHPC_CUDA_ROOT)/bin/nvcc
+# [OPT] math libraries (cuBLAS, cuFFT, cuSPARSE, cuSOLVER) live outside the CUDA directory in the NVHPC layout; scripts/cudaopt/libs_probe.sh reports the real paths
+NVHPC_MATH  ?= $(abspath $(NVHPC_CUDA_ROOT)/../../math_libs/12.9)
+MATH_INC    = -I$(NVHPC_MATH)/include
+MATH_LIB    = -L$(NVHPC_MATH)/lib64 -Xlinker -rpath -Xlinker $(NVHPC_MATH)/lib64
 GPU_ARCH_SM ?= 90
 GPU_INDEX   ?= 0
 CUDA_ARCHFLAGS ?= -gencode arch=compute_$(GPU_ARCH_SM),code=sm_$(GPU_ARCH_SM)

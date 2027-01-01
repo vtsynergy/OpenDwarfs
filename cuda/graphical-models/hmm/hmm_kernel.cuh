@@ -57,8 +57,10 @@ __global__ void calc_alpha_dev( int nstates,             /* number of states */
 __global__ void scale_alpha_dev( int nstates,             /* number of states */  
 		float *alpha_d, /* dim = length x nstates */  
 		int offset,              /* offset for alpha_d */   
-		float scale)             /* scaling value */    
+		float scale,
+		const float *sdev)       /* [OPT] device-side scalar: when not NULL it replaces the by-value scalar */             /* scaling value */    
 {
+	if (sdev != 0) scale = *sdev;
 	// unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 	unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
@@ -72,8 +74,10 @@ __global__ void scale_alpha_dev( int nstates,             /* number of states */
 __global__ void init_beta_dev(  int nstates,            /* number of states */  
 		float *beta_d, /* dim = length x nstates */   
 		int offset,             /* offset for beta_d */   
-		float scale)            /* scaling value */    
+		float scale,
+		const float *sdev)       /* [OPT] device-side scalar: when not NULL it replaces the by-value scalar */            /* scaling value */    
 {
+	if (sdev != 0) scale = *sdev;
 	// unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 	unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
@@ -89,8 +93,10 @@ __global__ void calc_beta_dev( float *beta_d, /* dim = length x nstates */
 		float scale_t,          /* current scaling value */  
 		int nstates,            /* number of states */   
 		int obs_t,              /* current observation */    
-		int t)                  /* current time */    
+		int t,
+		const float *sdev)       /* [OPT] device-side scalar: when not NULL it replaces the by-value scalar */                  /* current time */    
 {
+	if (sdev != 0) scale_t = *sdev;
 	// unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 	unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
@@ -127,8 +133,10 @@ __global__ void calc_xi_dev(   float *xi_sum_d,  /* dim = nstates x nstates */
 		float sum_ab,              /* sum dot production of (alpha_d+t*nstates) and (beta_d+t*nstates) */  
 		int nstates,               /* number of states */     
 		int obs_t,                 /* next observation at t + 1 */    
-		int t)                     /* current time */   
+		int t,
+		const float *sdev)       /* [OPT] device-side scalar: when not NULL it replaces the by-value scalar */                     /* current time */   
 {
+	if (sdev != 0) sum_ab = *sdev;
 	// unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 	unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 	// unsigned int idy = blockIdx.y * blockDim.y + threadIdx.y;
@@ -153,8 +161,10 @@ __global__ void est_a_dev(  float *a_d,          /* dim = nstates x nstates */
 		float sum_ab,                 /* sum of dot production of (alpha_d+(length-1)*nstates) and  */ 
 		/* (beta_d+(length-1)*nstates)  */ 
 		int nstates,                  /* number of states */  
-		int length)                   /* number of observations */    
+		int length,
+		const float *sdev)       /* [OPT] device-side scalar: when not NULL it replaces the by-value scalar */                   /* number of observations */    
 {
+	if (sdev != 0) sum_ab = *sdev;
 	// unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 	unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 	// unsigned int idy = blockIdx.y * blockDim.y + threadIdx.y;
@@ -194,8 +204,10 @@ __global__ void acc_b_dev( float *b_d,      /* dim = nsymbols x nstates */
 		int nstates,              /* number of states */    
 		int nsymbols,             /* number of symbols */  
 		int obs_t,                /* current observation */        
-		int t)                    /* current time */   
+		int t,
+		const float *sdev)       /* [OPT] device-side scalar: when not NULL it replaces the by-value scalar */                    /* current time */   
 {
+	if (sdev != 0) sum_ab = *sdev;
 	// unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 	unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 	// unsigned int idy = blockIdx.y * blockDim.y + threadIdx.y;
@@ -255,8 +267,10 @@ __global__ void est_pi_dev(float *pi_d,    /* lth = nstates */
 		float *alpha_d, /* dim = length x nstates */   
 		float *beta_d,  /* dim = length x nstates */   
 		float sum_ab,            /* sum dot production of alpha_d and beta_d */  
-		int nstates)             /* number of states */  
+		int nstates,
+		const float *sdev)       /* [OPT] device-side scalar: when not NULL it replaces the by-value scalar */             /* number of states */  
 {
+	if (sdev != 0) sum_ab = *sdev;
 	// unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 	unsigned int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
@@ -367,3 +381,15 @@ __global__ void mvm_trans_kernel_naive(int m,
 
 }
 
+
+/* [OPT-2] dot product kept on the device: one block, the result goes to *out (no copy back to the host) */
+__global__ void dot_sum_dev(int n, const float *A, int offA, const float *B, int offB, float *out)
+{
+	__shared__ float sh[256];
+	float acc = 0.0f;
+	for (int i = threadIdx.x; i < n; i += blockDim.x) acc += A[offA + i] * B[offB + i];
+	sh[threadIdx.x] = acc;
+	__syncthreads();
+	for (int st = blockDim.x / 2; st > 0; st >>= 1) { if ((int)threadIdx.x < st) sh[threadIdx.x] += sh[threadIdx.x + st]; __syncthreads(); }
+	if (threadIdx.x == 0) *out = sh[0];
+}

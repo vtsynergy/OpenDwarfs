@@ -8,6 +8,17 @@
 #include "dwarf_cuda.h"
 #include "kmeans_kernel.cuh"
 
+/* [OPT-1], [OPT-2]: CUDA libraries for the per-iteration work (branch cuda-optimized, see cuda/OPTIMIZED.md). CUDAOPT_KMEANS selects the path at run time:
+ *   0  the common design (unchanged code below): kernel for the distances, membership copied to the host, the new centers summed on the host
+ *   1  [OPT-1] membership stays on the device; the change count is a Thrust reduction; the per-cluster sums are one cuBLAS GEMM with a
+ *      one-hot membership matrix, and the counts one cuBLAS GEMV. Only the K x F sums and K counts return to the host.
+ *   2  [OPT-2] as 1, with the point-to-center distances computed by a cuBLAS GEMM (|x-c|^2 = |x|^2 - 2 x.c + |c|^2; |x|^2 does not change the arg-min). */
+#include <cublas_v2.h>
+#include <thrust/device_ptr.h>
+#include <thrust/inner_product.h>
+#include <thrust/functional.h>
+#include <thrust/fill.h>
+
 #include <omp.h>
 
 #define THREADS_PER_DIM 16
@@ -27,6 +38,32 @@ unsigned int num_threads_perdim = THREADS_PER_DIM;					/* sqrt(256) -- see refer
 unsigned int num_blocks_perdim = BLOCKS_PER_DIM;					/* temporary */
 unsigned int num_threads = num_threads_perdim*num_threads_perdim;	/* number of threads */
 unsigned int num_blocks = num_blocks_perdim*num_blocks_perdim;		/* number of blocks */
+
+/* [OPT-1/2] state of the library paths */
+static int cudaopt_level = -1;
+static cublasHandle_t cublas_handle;
+static int cublas_ready = 0;
+static int *membership_prev_d = NULL;                                   /* membership of the previous iteration (device) */
+static float *onehot_d = NULL, *ones_d = NULL, *sums_d = NULL, *counts_d = NULL, *dist_d = NULL, *cnorm_d = NULL;
+static float *sums_h = NULL, *counts_h = NULL;
+static int opt_level() { if (cudaopt_level < 0) { const char *e = getenv("CUDAOPT_KMEANS"); cudaopt_level = e ? atoi(e) : 0; if (cudaopt_level > 2) cudaopt_level = 2; } return cudaopt_level; }
+#define CUBLAS_CHECK(call) do { cublasStatus_t s_ = (call); if (s_ != CUBLAS_STATUS_SUCCESS) { fprintf(stdout, "cuBLAS error %d at %s:%d: %s\n", (int)s_, __FILE__, __LINE__, #call); exit(1); } } while (0)
+
+/* one-hot membership matrix, column-major N x K: M[n + k*N] = 1 if point n is in cluster k */
+__global__ void onehot_kernel(const int *m, float *M, int npoints, int nclusters) {
+	int n = blockIdx.x * blockDim.x + threadIdx.x;
+	if (n < npoints) { int c = m[n]; for (int k = 0; k < nclusters; k++) M[n + (size_t)k * npoints] = (c == k) ? 1.0f : 0.0f; }
+}
+/* |c_k|^2 for every cluster center (one thread per center) */
+__global__ void cnorm_kernel(const float *C, float *cn, int nclusters, int nfeatures) {
+	int k = blockIdx.x * blockDim.x + threadIdx.x;
+	if (k < nclusters) { float a = 0.0f; for (int j = 0; j < nfeatures; j++) a += C[k * nfeatures + j] * C[k * nfeatures + j]; cn[k] = a; }
+}
+/* arg-min over k of |c_k|^2 - 2 S[n,k]; S is the column-major N x K product X C^T. Ties resolve to the lowest k, as in the original kernel. */
+__global__ void argmin_kernel(const float *S, const float *cn, int *m, int npoints, int nclusters) {
+	int n = blockIdx.x * blockDim.x + threadIdx.x;
+	if (n < npoints) { int best = 0; float bd = cn[0] - 2.0f * S[n]; for (int k = 1; k < nclusters; k++) { float d = cn[k] - 2.0f * S[n + (size_t)k * npoints]; if (d < bd) { bd = d; best = k; } } m[n] = best; }
+}
 
 /* _d denotes it resides on the device */
 int    *membership_new;												/* newly assignment membership */
@@ -91,6 +128,22 @@ void allocateMemory(int npoints, int nfeatures, int nclusters, float **features)
 	/* allocate memory for membership_d[] and clusters_d[][] (device) */
 	CUDA_CHECK(cudaMalloc((void**)&membership_d, npoints*sizeof(int)));
 	CUDA_CHECK(cudaMalloc((void**)&clusters_d, nclusters*nfeatures*sizeof(float)));
+
+	if (opt_level() >= 1) {	/* [OPT-1/2] buffers of the library paths; the cuBLAS handle is created once (first repetition) and reused */
+		if (!cublas_ready) { CUBLAS_CHECK(cublasCreate(&cublas_handle)); cublas_ready = 1; }
+		CUDA_CHECK(cudaMalloc((void**)&membership_prev_d, npoints*sizeof(int)));
+		CUDA_CHECK(cudaMalloc((void**)&onehot_d, (size_t)npoints*nclusters*sizeof(float)));
+		CUDA_CHECK(cudaMalloc((void**)&ones_d, npoints*sizeof(float)));
+		thrust::fill(thrust::device_pointer_cast(ones_d), thrust::device_pointer_cast(ones_d) + npoints, 1.0f);
+		CUDA_CHECK(cudaMalloc((void**)&sums_d, nclusters*nfeatures*sizeof(float)));
+		CUDA_CHECK(cudaMalloc((void**)&counts_d, nclusters*sizeof(float)));
+		sums_h = (float*) malloc(nclusters*nfeatures*sizeof(float));
+		counts_h = (float*) malloc(nclusters*sizeof(float));
+		if (opt_level() >= 2) {
+			CUDA_CHECK(cudaMalloc((void**)&dist_d, (size_t)npoints*nclusters*sizeof(float)));
+			CUDA_CHECK(cudaMalloc((void**)&cnorm_d, nclusters*sizeof(float)));
+		}
+	}
 }
 /* -------------- allocateMemory() end ------------------- */
 
@@ -105,6 +158,11 @@ void deallocateMemory()
 	CUDA_CHECK(cudaFree(feature_flipped_d));
 	CUDA_CHECK(cudaFree(membership_d));
 	CUDA_CHECK(cudaFree(clusters_d));
+	if (opt_level() >= 1) {	/* [OPT-1/2] */
+		CUDA_CHECK(cudaFree(membership_prev_d)); CUDA_CHECK(cudaFree(onehot_d)); CUDA_CHECK(cudaFree(ones_d)); CUDA_CHECK(cudaFree(sums_d)); CUDA_CHECK(cudaFree(counts_d));
+		free(sums_h); free(counts_h);
+		if (opt_level() >= 2) { CUDA_CHECK(cudaFree(dist_d)); CUDA_CHECK(cudaFree(cnorm_d)); }
+	}
 }
 /* -------------- deallocateMemory() end ------------------- */
 
@@ -132,6 +190,41 @@ main( int argc, char** argv)
 ////////////////////////////////////////////////////////////////////////////////
 
 
+/* ------------------- kmeansCudaLib() [OPT-1/2] ------------------------ */
+/* Same interface and result as kmeansCuda() below: returns the number of points that changed cluster and adds the per-cluster sums and counts
+ * to new_centers and new_centers_len. The host membership array is not updated (nothing on the host reads it afterwards); membership[0] is used only as
+ * the "first iteration" marker, because kmeans_clustering() resets the array to -1 before every clustering run. */
+static int kmeansCudaLib(float **feature, int nfeatures, int npoints, int nclusters, int *membership, float **clusters, int *new_centers_len, float **new_centers)
+{
+	const float one = 1.0f, zero = 0.0f;
+	const int N = npoints, K = nclusters, F = nfeatures;
+	if (membership[0] == -1) CUDA_CHECK(cudaMemset(membership_prev_d, 0xFF, (size_t)N * sizeof(int)));		/* all -1, as the host array */
+	CUDA_CHECK(cudaMemcpy(clusters_d, clusters[0], (size_t)K * F * sizeof(float), cudaMemcpyHostToDevice));
+	if (opt_level() == 1) {
+		kmeansPoint<<<DWARF_NBLOCKS(N), DWARF_LS>>>(feature_d, feature_flipped_d, F, N, K, membership_d, clusters_d);
+	} else {	/* [OPT-2] S = X C^T as one GEMM: X is the row-major N x F array, i.e. F x N column-major; C is F x K column-major */
+		cnorm_kernel<<<1, 64>>>(clusters_d, cnorm_d, K, F);
+		CUBLAS_CHECK(cublasSgemm(cublas_handle, CUBLAS_OP_T, CUBLAS_OP_N, N, K, F, &one, feature_flipped_d, F, clusters_d, F, &zero, dist_d, N));
+		argmin_kernel<<<DWARF_NBLOCKS(N), DWARF_LS>>>(dist_d, cnorm_d, membership_d, N, K);
+	}
+	CUDA_CHECK(cudaGetLastError());
+	/* number of points whose cluster changed: Thrust reduction on the device */
+	int delta = thrust::inner_product(thrust::device_pointer_cast(membership_prev_d), thrust::device_pointer_cast(membership_prev_d) + N,
+	                                  thrust::device_pointer_cast(membership_d), 0, thrust::plus<int>(), thrust::not_equal_to<int>());
+	CUDA_CHECK(cudaMemcpy(membership_prev_d, membership_d, (size_t)N * sizeof(int), cudaMemcpyDeviceToDevice));
+	/* per-cluster sums R (F x K column-major = K x F row-major) = X^T M with the one-hot membership matrix M (N x K), and counts = M^T 1 */
+	onehot_kernel<<<DWARF_NBLOCKS(N), DWARF_LS>>>(membership_d, onehot_d, N, K);
+	CUBLAS_CHECK(cublasSgemm(cublas_handle, CUBLAS_OP_N, CUBLAS_OP_N, F, K, N, &one, feature_flipped_d, F, onehot_d, N, &zero, sums_d, F));
+	CUBLAS_CHECK(cublasSgemv(cublas_handle, CUBLAS_OP_T, N, K, &one, onehot_d, N, ones_d, 1, &zero, counts_d, 1));
+	CUDA_CHECK(cudaMemcpy(sums_h, sums_d, (size_t)K * F * sizeof(float), cudaMemcpyDeviceToHost));
+	CUDA_CHECK(cudaMemcpy(counts_h, counts_d, (size_t)K * sizeof(float), cudaMemcpyDeviceToHost));
+	for (int k = 0; k < K; k++) {
+		new_centers_len[k] += (int)(counts_h[k] + 0.5f);
+		for (int j = 0; j < F; j++) new_centers[k][j] += sums_h[k * F + j];
+	}
+	membership[0] = 0;	/* not -1 any more: the next call is not the first of this clustering run */
+	return delta;
+}
 /* ------------------- kmeansCuda() ------------------------ */    
 extern "C"
 	int	// delta -- had problems when return value was of float type
@@ -147,6 +240,8 @@ kmeansCuda(float  **feature,				/* in: [npoints][nfeatures] */
 {
 	int delta = 0;			/* if point has moved */
 	int i,j;				/* counters */
+
+	if (opt_level() >= 1) return kmeansCudaLib(feature, nfeatures, npoints, nclusters, membership, clusters, new_centers_len, new_centers);	/* [OPT-1/2] */
 
 
 	/* copy membership (host to device) */
