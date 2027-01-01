@@ -1,0 +1,29 @@
+improved stage on hudson.ftpn.ornl.gov Fri Dec 25 08:35:25 PM EST 2026; branch cuda-optimized
+opencl/nqueens: ok {'./nqueen_cl.cpp': (1, 1)}
+opencl/crc: ok {'src/crc_algo.c': (1,)}
+sycl/nqueens: ok {'./nqueen_sycl.cpp': (1, 1)}
+sycl/crc: ok {'src/crc_algo.cpp': (1,)}
+omp/nqueens: ok {'./nqueens.cpp': (1, 1)}
+omp/crc: ok {'src/crc_algo.c': (1,)}
+openacc/nqueens: ok {'./nqueens.cpp': (1, 1)}
+openacc/crc: ok {'src/crc_algo.c': (1,)}
+build+smoke nqueens opencl common: exit 0 valid True
+build+smoke nqueens opencl improved: exit 0 valid True
+build+smoke nqueens sycl common: exit 0 valid True
+build+smoke nqueens sycl improved: exit 0 valid True
+build+smoke nqueens openacc common: exit 0 valid True
+build+smoke nqueens openacc improved: exit 0 valid True
+build+smoke nqueens omp-clang common: exit 0 valid True
+build+smoke nqueens omp-clang improved: exit 0 valid True
+build+smoke nqueens omp-nvhpc common: exit 0 valid True
+build+smoke nqueens omp-nvhpc improved: exit 0 valid True
+build+smoke crc opencl common: exit 0 valid True
+build+smoke crc opencl improved: exit 0 valid True
+build+smoke crc sycl common: exit 0 valid True
+build+smoke crc sycl improved: exit 0 valid True
+build+smoke crc openacc common: exit 0 valid True
+build+smoke crc openacc improved: exit 0 valid True
+build+smoke crc omp-clang common: exit 0 valid True
+build+smoke crc omp-clang improved: exit 0 valid True
+build+smoke crc omp-nvhpc common: exit 0 valid True
+build+smoke crc omp-nvhpc improved: exit 0 valid True

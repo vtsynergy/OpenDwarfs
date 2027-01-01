@@ -1,0 +1,83 @@
+campaign job 74309 on hudson.ftpn.ornl.gov at Fri Dec 25 08:27:10 PM EST 2026; branch cuda-optimized
+[nqlevel] build ok
+[probe] done earlier
+[kmeans] done earlier
+[nqueens] done earlier
+[swat] done earlier
+[crc] done earlier
+[hmm] done earlier
+[lud] done earlier
+[prof] done earlier
+[nqlevel] start Fri Dec 25 08:27:12 PM EST 2026
+stage nqlevel on hudson.ftpn.ornl.gov Fri Dec 25 08:27:12 PM EST 2026; branch cuda-optimized; variants: common@CUDAOPT_NQUEENS=0 l11@CUDAOPT_NQUEENS=3 l10@CUDAOPT_NQUEENS=3,CUDAOPT_NQUEENS_LEVEL=10 l9@CUDAOPT_NQUEENS=3,CUDAOPT_NQUEENS_LEVEL=9 l8@CUDAOPT_NQUEENS=3,CUDAOPT_NQUEENS_LEVEL=8 l7@CUDAOPT_NQUEENS=3,CUDAOPT_NQUEENS_LEVEL=7 l6@CUDAOPT_NQUEENS=3,CUDAOPT_NQUEENS_LEVEL=6; args: 14
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+libnvJitLink runtime library: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/stubs/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12.9.86
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink_static.a
+build ok
+== acceptance (1 repetition per variant)
+variant common exit 0
+variant l11 exit 0
+variant l10 exit 0
+variant l9 exit 0
+variant l8 exit 0
+variant l7 exit 0
+variant l6 exit 0
+variant common: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l11: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l10: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l9: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l8: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l7: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l6: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+l11,1,82.841149
+l10,1,24.847597
+l9,1,14.118757
+l8,1,13.414634
+l7,1,18.729423
+l6,1,32.251032
+common,1,194.497038
+l10,2,24.861943
+l9,2,14.104587
+l8,2,13.431694
+l7,2,18.792734
+l6,2,32.193917
+common,2,194.705534
+l11,2,82.891564
+l9,3,14.102647
+l8,3,13.865618
+l7,3,18.734583
+l6,3,32.229967
+common,3,194.999352
+l11,3,82.905561
+l10,3,24.872847
+l8,4,13.392746
+l7,4,18.728260
+l6,4,32.255778
+common,4,194.793039
+l11,4,83.034148
+l10,4,24.881922
+l9,4,14.111360
+l7,5,18.829091
+l6,5,32.233683
+common,5,195.936646
+l11,5,83.053452
+l10,5,24.884982
+l9,5,14.127849
+l8,5,13.403617
+variant common: n=5 median total   194.793 ms  min   194.497  max   195.937  speedup vs variant common: 1.00x
+variant l10: n=5 median total    24.873 ms  min    24.848  max    24.885  speedup vs variant common: 7.83x
+variant l11: n=5 median total    82.906 ms  min    82.841  max    83.053  speedup vs variant common: 2.35x
+variant l6: n=5 median total    32.234 ms  min    32.194  max    32.256  speedup vs variant common: 6.04x
+variant l7: n=5 median total    18.735 ms  min    18.728  max    18.829  speedup vs variant common: 10.40x
+variant l8: n=5 median total    13.415 ms  min    13.393  max    13.866  speedup vs variant common: 14.52x
+variant l9: n=5 median total    14.111 ms  min    14.103  max    14.128  speedup vs variant common: 13.80x
+[nqlevel] finished ok Fri Dec 25 08:28:00 PM EST 2026
+stages still to do: 0
+campaign job 74309 ends Fri Dec 25 08:28:00 PM EST 2026

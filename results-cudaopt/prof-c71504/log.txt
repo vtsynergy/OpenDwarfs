@@ -1,0 +1,52 @@
+host hudson.ftpn.ornl.gov Thu Dec 24 05:23:42 AM EST 2026; nsys=/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/compilers/bin/nsys ncu=/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/compilers/bin/ncu cuobjdump=/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/compilers/bin/cuobjdump
+Copyright (c) 2018-2025 NVIDIA Corporation
+Version 2025.2.1.0 (build 35987062) (public-release)
+=== hmm.common
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+mvm_non_kernel_naive,7992,52.074,30,1,128,0
+s_dot_kernel_naive,12004,14.348,18,1,128,0
+calc_xi_dev,3996,5.669,22,8,16,0
+  ncu mvm_non_kernel_naive ok
+  ncu s_dot_kernel_naive ok
+=== hmm.opt2
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+mvm_non_kernel_naive,7992,51.979,30,1,128,0
+dot_sum_dev,12004,19.668,16,1,256,0
+calc_xi_dev,3996,5.576,22,8,16,0
+  ncu mvm_non_kernel_naive ok
+  ncu dot_sum_dev ok
+=== swat.common
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+MatchStringDiag,24572,95.147,32,14,64,0
+trace_back2,4,8.099,32,1,1,0
+setZero,28,1.608,16,1,128,0
+  ncu MatchStringDiag ok
+  ncu trace_back2 ok
+=== swat.resident
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+MatchStringGPUSync,4,94.486,32,14,64,0
+trace_back2,4,8.028,32,1,1,0
+setZero,28,1.604,16,1,128,0
+  ncu MatchStringGPUSync ok
+  ncu trace_back2 ok
+=== crc.common
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+crc32_slice8,4096,81.491,30,1,128,0
+  ncu crc32_slice8 ok
+=== crc.opt2
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+crc32_slice8,4,0.130,30,128,128,0
+  ncu crc32_slice8 ok
+=== nqueens.common
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+nqueen,24,259.322,32,1,256,0
+nqueen1,4,36.976,38,1,256,0
+  ncu nqueen ok
+  ncu nqueen1 ok
+=== nqueens.opt3
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+nqueen,24,259.589,32,1,256,0
+nqueen1,4,37.018,38,1,256,0
+  ncu nqueen ok
+  ncu nqueen1 ok
+ncu reports written: 14

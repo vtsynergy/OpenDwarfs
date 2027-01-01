@@ -1,0 +1,38 @@
+stage nqueens on hudson.ftpn.ornl.gov Sun Dec 20 07:43:52 PM EST 2026; branch cuda-optimized; variants: 0 1 2 3; args: 14
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+build ok
+== acceptance (1 repetition per variant)
+variant 0 exit 0
+variant 1 exit 0
+variant 2 exit 0
+variant 3 exit 0
+variant 0: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant 1: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant 2: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant 3: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+1,1,150.487005
+2,1,98.706843
+3,1,82.817351
+0,1,151.895857
+2,2,99.042562
+3,2,82.849140
+0,2,152.170701
+1,2,150.500225
+3,3,82.947315
+0,3,152.149200
+1,3,150.292775
+2,3,98.948192
+0,4,150.096927
+1,4,150.562110
+2,4,98.886762
+3,4,82.842875
+1,5,150.380525
+2,5,98.621149
+3,5,82.890941
+0,5,152.238294
+variant 0: n=5 median total   152.149 ms  min   150.097  max   152.238  speedup vs variant 0: 1.00x
+variant 1: n=5 median total   150.487 ms  min   150.293  max   150.562  speedup vs variant 0: 1.01x
+variant 2: n=5 median total    98.887 ms  min    98.621  max    99.043  speedup vs variant 0: 1.54x
+variant 3: n=5 median total    82.849 ms  min    82.817  max    82.947  speedup vs variant 0: 1.84x

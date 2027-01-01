@@ -1,0 +1,11 @@
+stage nqabl on hudson.ftpn.ornl.gov Fri Dec 25 08:41:23 PM EST 2026; branch cuda-optimized; variants: common@CUDAOPT_NQUEENS=0 l8only@CUDAOPT_NQUEENS=0,CUDAOPT_NQUEENS_LEVEL=8 l8async@CUDAOPT_NQUEENS=1,CUDAOPT_NQUEENS_LEVEL=8 l8rows@CUDAOPT_NQUEENS=2,CUDAOPT_NQUEENS_LEVEL=8 l8pinned@CUDAOPT_NQUEENS=3,CUDAOPT_NQUEENS_LEVEL=8 l11rows@CUDAOPT_NQUEENS=2; args: 14
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+libnvJitLink runtime library: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/stubs/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12.9.86
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink_static.a
+build ok

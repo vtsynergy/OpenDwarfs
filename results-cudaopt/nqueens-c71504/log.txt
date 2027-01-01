@@ -1,0 +1,45 @@
+stage nqueens on hudson.ftpn.ornl.gov Thu Dec 24 05:19:29 AM EST 2026; branch cuda-optimized; variants: 0 1 2 3; args: 14
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+libnvJitLink runtime library: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/stubs/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12.9.86
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink_static.a
+build ok
+== acceptance (1 repetition per variant)
+variant 0 exit 0
+variant 1 exit 0
+variant 2 exit 0
+variant 3 exit 0
+variant 0: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant 1: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant 2: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant 3: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+1,1,191.471950
+2,1,158.541100
+3,1,82.924999
+0,1,197.277951
+2,2,157.441320
+3,2,82.900195
+0,2,193.727404
+1,2,189.763499
+3,3,82.813974
+0,3,192.505424
+1,3,191.886415
+2,3,158.405401
+0,4,193.113415
+1,4,191.934480
+2,4,157.834531
+3,4,82.878018
+1,5,191.582847
+2,5,156.590225
+3,5,82.942313
+0,5,192.667116
+variant 0: n=5 median total   193.113 ms  min   192.505  max   197.278  speedup vs variant 0: 1.00x
+variant 1: n=5 median total   191.583 ms  min   189.763  max   191.934  speedup vs variant 0: 1.01x
+variant 2: n=5 median total   157.835 ms  min   156.590  max   158.541  speedup vs variant 0: 1.22x
+variant 3: n=5 median total    82.900 ms  min    82.814  max    82.942  speedup vs variant 0: 2.33x

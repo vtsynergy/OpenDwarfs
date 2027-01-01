@@ -1,0 +1,179 @@
+campaign job 71504 on hudson.ftpn.ornl.gov at Thu Dec 24 05:19:09 AM EST 2026; branch cuda-optimized
+[nqueens] build ok
+[lud] build ok
+[probe] start Thu Dec 24 05:19:12 AM EST 2026
+host hudson.ftpn.ornl.gov Thu Dec 24 05:19:12 AM EST 2026
+Cuda compilation tools, release 12.9, V12.9.86
+Build cuda_12.9.r12.9/compiler.36037853_0
+NVIDIA H100 NVL, 620.70.06
+math libs include root: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux
+include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/include -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include/cufftmp
+library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib/stubs -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib/stubs -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib/stubs -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib/stubs
+nvJitLink dirs: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/stubs /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/stubs 
+libnvJitLink runtime library: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/stubs/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12.9.86
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink_static.a
+[cublas] built
+cublas 120901 sgemm ok
+[cufft] built
+cufft impulse ok
+[cusparse] built
+cusparse 12510 spmv ok
+[cusolver] built
+cusolver 11.7.5 getrf without pivoting: info=0, L21=0.5 (expect 0.5)
+[thrustcub] built
+thrust sort+reduce 500500, cub reduce 500500 (expect 500500, both) ok
+[graphs] built
+graph of 10 launches x5 = 50 (expect 50) ok; cooperative launch 1, SMs 132
+probe finished: /home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/results-cudaopt/probe-c71504/probe.txt
+[probe] finished ok Thu Dec 24 05:19:28 AM EST 2026
+[kmeans] done earlier
+[nqueens] start Thu Dec 24 05:19:28 AM EST 2026
+stage nqueens on hudson.ftpn.ornl.gov Thu Dec 24 05:19:29 AM EST 2026; branch cuda-optimized; variants: 0 1 2 3; args: 14
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+libnvJitLink runtime library: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/stubs/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12.9.86
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink_static.a
+build ok
+== acceptance (1 repetition per variant)
+variant 0 exit 0
+variant 1 exit 0
+variant 2 exit 0
+variant 3 exit 0
+variant 0: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant 1: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant 2: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant 3: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+1,1,191.471950
+2,1,158.541100
+3,1,82.924999
+0,1,197.277951
+2,2,157.441320
+3,2,82.900195
+0,2,193.727404
+1,2,189.763499
+3,3,82.813974
+0,3,192.505424
+1,3,191.886415
+2,3,158.405401
+0,4,193.113415
+1,4,191.934480
+2,4,157.834531
+3,4,82.878018
+1,5,191.582847
+2,5,156.590225
+3,5,82.942313
+0,5,192.667116
+variant 0: n=5 median total   193.113 ms  min   192.505  max   197.278  speedup vs variant 0: 1.00x
+variant 1: n=5 median total   191.583 ms  min   189.763  max   191.934  speedup vs variant 0: 1.01x
+variant 2: n=5 median total   157.835 ms  min   156.590  max   158.541  speedup vs variant 0: 1.22x
+variant 3: n=5 median total    82.900 ms  min    82.814  max    82.942  speedup vs variant 0: 2.33x
+[nqueens] finished ok Thu Dec 24 05:20:20 AM EST 2026
+[swat] done earlier
+[crc] done earlier
+[hmm] done earlier
+[lud] start Thu Dec 24 05:20:20 AM EST 2026
+stage lud on hudson.ftpn.ornl.gov Thu Dec 24 05:20:20 AM EST 2026; branch cuda-optimized; variants: 0 1 2; args: -i /home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/opencl/test/dense-linear-algebra/lud/2048.dat
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+libnvJitLink runtime library: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/stubs/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12.9.86
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink_static.a
+build ok
+== acceptance (1 repetition per variant)
+variant 0 exit 0
+variant 1 exit 0
+variant 2 exit 0
+variant 0: ACCEPT (SUCCESS: 0 differences beyond the size-scaled tolerance)
+variant 1: ACCEPT (SUCCESS: 0 differences beyond the size-scaled tolerance)
+variant 2: ACCEPT (SUCCESS: 0 differences beyond the size-scaled tolerance)
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+1,1,8.345208
+2,1,2.224829
+0,1,10.030482
+2,2,2.245424
+0,2,10.039447
+1,2,8.346127
+0,3,10.063667
+1,3,8.358664
+2,3,2.214355
+1,4,8.358463
+2,4,2.228360
+0,4,10.021703
+2,5,2.232855
+0,5,10.031749
+1,5,8.362164
+variant 0: n=5 median total    10.032 ms  min    10.022  max    10.064  speedup vs variant 0: 1.00x
+variant 1: n=5 median total     8.358 ms  min     8.345  max     8.362  speedup vs variant 0: 1.20x
+variant 2: n=5 median total     2.228 ms  min     2.214  max     2.245  speedup vs variant 0: 4.50x
+[lud] finished ok Thu Dec 24 05:23:42 AM EST 2026
+[prof] start Thu Dec 24 05:23:42 AM EST 2026
+host hudson.ftpn.ornl.gov Thu Dec 24 05:23:42 AM EST 2026; nsys=/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/compilers/bin/nsys ncu=/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/compilers/bin/ncu cuobjdump=/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/compilers/bin/cuobjdump
+Copyright (c) 2018-2025 NVIDIA Corporation
+Version 2025.2.1.0 (build 35987062) (public-release)
+=== hmm.common
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+mvm_non_kernel_naive,7992,52.074,30,1,128,0
+s_dot_kernel_naive,12004,14.348,18,1,128,0
+calc_xi_dev,3996,5.669,22,8,16,0
+  ncu mvm_non_kernel_naive ok
+  ncu s_dot_kernel_naive ok
+=== hmm.opt2
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+mvm_non_kernel_naive,7992,51.979,30,1,128,0
+dot_sum_dev,12004,19.668,16,1,256,0
+calc_xi_dev,3996,5.576,22,8,16,0
+  ncu mvm_non_kernel_naive ok
+  ncu dot_sum_dev ok
+=== swat.common
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+MatchStringDiag,24572,95.147,32,14,64,0
+trace_back2,4,8.099,32,1,1,0
+setZero,28,1.608,16,1,128,0
+  ncu MatchStringDiag ok
+  ncu trace_back2 ok
+=== swat.resident
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+MatchStringGPUSync,4,94.486,32,14,64,0
+trace_back2,4,8.028,32,1,1,0
+setZero,28,1.604,16,1,128,0
+  ncu MatchStringGPUSync ok
+  ncu trace_back2 ok
+=== crc.common
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+crc32_slice8,4096,81.491,30,1,128,0
+  ncu crc32_slice8 ok
+=== crc.opt2
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+crc32_slice8,4,0.130,30,128,128,0
+  ncu crc32_slice8 ok
+=== nqueens.common
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+nqueen,24,259.322,32,1,256,0
+nqueen1,4,36.976,38,1,256,0
+  ncu nqueen ok
+  ncu nqueen1 ok
+=== nqueens.opt3
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+nqueen,24,259.589,32,1,256,0
+nqueen1,4,37.018,38,1,256,0
+  ncu nqueen ok
+  ncu nqueen1 ok
+ncu reports written: 14
+[prof] finished ok Thu Dec 24 05:26:38 AM EST 2026
+stages still to do: 0
+campaign job 71504 ends Thu Dec 24 05:26:38 AM EST 2026

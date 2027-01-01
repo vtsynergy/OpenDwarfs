@@ -1,0 +1,54 @@
+stage swat on hudson.ftpn.ornl.gov Sun Dec 20 07:44:35 PM EST 2026; branch cuda-optimized; variants: diag@SWAT_DESIGN=diag,CUDAOPT_SWAT=0 diag+o1@SWAT_DESIGN=diag,CUDAOPT_SWAT=1 queued@SWAT_DESIGN=queued,CUDAOPT_SWAT=0 queued+o1@SWAT_DESIGN=queued,CUDAOPT_SWAT=1 resident@SWAT_DESIGN=resident,CUDAOPT_SWAT=0 resident+o1@SWAT_DESIGN=resident,CUDAOPT_SWAT=1; args: /home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/opencl/test/dynamic-programming/swat/query3K1 /home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/opencl/test/dynamic-programming/swat/sampledb3K1
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+build ok
+== acceptance (1 repetition per variant)
+variant diag exit 0
+variant diag+o1 exit 0
+variant queued exit 0
+variant queued+o1 exit 0
+variant resident exit 0
+variant resident+o1 exit 0
+variant diag: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant diag+o1: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant queued: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant queued+o1: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant resident: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant resident+o1: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+diag+o1,1,60.448926
+queued,1,33.368575
+queued+o1,1,33.331214
+resident,1,26.087440
+resident+o1,1,26.046994
+diag,1,60.499353
+queued,2,33.383645
+queued+o1,2,33.329000
+resident,2,26.112595
+resident+o1,2,26.067879
+diag,2,60.381505
+diag+o1,2,60.231138
+queued+o1,3,33.331819
+resident,3,26.090620
+resident+o1,3,26.063230
+diag,3,60.528338
+diag+o1,3,60.475027
+queued,3,33.382230
+resident,4,26.101190
+resident+o1,4,26.061225
+diag,4,60.340599
+diag+o1,4,60.520442
+queued,4,33.374640
+queued+o1,4,33.354850
+resident+o1,5,26.049009
+diag,5,60.500567
+diag+o1,5,60.439431
+queued,5,33.393950
+queued+o1,5,33.344810
+resident,5,26.091310
+variant diag: n=5 median total    60.499 ms  min    60.341  max    60.528  speedup vs variant diag: 1.00x
+variant diag+o1: n=5 median total    60.449 ms  min    60.231  max    60.520  speedup vs variant diag: 1.00x
+variant queued: n=5 median total    33.382 ms  min    33.369  max    33.394  speedup vs variant diag: 1.81x
+variant queued+o1: n=5 median total    33.332 ms  min    33.329  max    33.355  speedup vs variant diag: 1.82x
+variant resident: n=5 median total    26.091 ms  min    26.087  max    26.113  speedup vs variant diag: 2.32x
+variant resident+o1: n=5 median total    26.061 ms  min    26.047  max    26.068  speedup vs variant diag: 2.32x

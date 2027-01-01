@@ -1,0 +1,3 @@
+variant 0: ACCEPT (SUCCESS: 0 differences beyond the size-scaled tolerance)
+variant 1: ACCEPT (SUCCESS: 0 differences beyond the size-scaled tolerance)
+variant 2: ACCEPT (SUCCESS: 0 differences beyond the size-scaled tolerance)

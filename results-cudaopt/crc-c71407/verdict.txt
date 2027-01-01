@@ -1,0 +1,3 @@
+variant 0: ACCEPT (SUCCESS: 0 pages differ from serial slice-by-8)
+variant 1: ACCEPT (SUCCESS: 0 pages differ from serial slice-by-8)
+variant 2: ACCEPT (SUCCESS: 0 pages differ from serial slice-by-8)

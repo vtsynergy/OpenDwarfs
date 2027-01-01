@@ -1,0 +1,6 @@
+variant common: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l8only: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l8async: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l8rows: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l8pinned: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l11rows: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)

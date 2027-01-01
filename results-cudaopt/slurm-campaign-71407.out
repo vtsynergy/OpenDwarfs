@@ -1,0 +1,199 @@
+campaign job 71407 on hudson.ftpn.ornl.gov at Sun Dec 20 07:43:42 PM EST 2026; branch cuda-optimized
+[nqueens] build ok
+[swat] build ok
+[crc] build ok
+[hmm] build ok
+[lud] build ok
+[probe] done earlier
+[kmeans] done earlier
+[nqueens] start Sun Dec 20 07:43:52 PM EST 2026
+stage nqueens on hudson.ftpn.ornl.gov Sun Dec 20 07:43:52 PM EST 2026; branch cuda-optimized; variants: 0 1 2 3; args: 14
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+build ok
+== acceptance (1 repetition per variant)
+variant 0 exit 0
+variant 1 exit 0
+variant 2 exit 0
+variant 3 exit 0
+variant 0: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant 1: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant 2: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant 3: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+1,1,150.487005
+2,1,98.706843
+3,1,82.817351
+0,1,151.895857
+2,2,99.042562
+3,2,82.849140
+0,2,152.170701
+1,2,150.500225
+3,3,82.947315
+0,3,152.149200
+1,3,150.292775
+2,3,98.948192
+0,4,150.096927
+1,4,150.562110
+2,4,98.886762
+3,4,82.842875
+1,5,150.380525
+2,5,98.621149
+3,5,82.890941
+0,5,152.238294
+variant 0: n=5 median total   152.149 ms  min   150.097  max   152.238  speedup vs variant 0: 1.00x
+variant 1: n=5 median total   150.487 ms  min   150.293  max   150.562  speedup vs variant 0: 1.01x
+variant 2: n=5 median total    98.887 ms  min    98.621  max    99.043  speedup vs variant 0: 1.54x
+variant 3: n=5 median total    82.849 ms  min    82.817  max    82.947  speedup vs variant 0: 1.84x
+[nqueens] finished ok Sun Dec 20 07:44:35 PM EST 2026
+[swat] start Sun Dec 20 07:44:35 PM EST 2026
+stage swat on hudson.ftpn.ornl.gov Sun Dec 20 07:44:35 PM EST 2026; branch cuda-optimized; variants: diag@SWAT_DESIGN=diag,CUDAOPT_SWAT=0 diag+o1@SWAT_DESIGN=diag,CUDAOPT_SWAT=1 queued@SWAT_DESIGN=queued,CUDAOPT_SWAT=0 queued+o1@SWAT_DESIGN=queued,CUDAOPT_SWAT=1 resident@SWAT_DESIGN=resident,CUDAOPT_SWAT=0 resident+o1@SWAT_DESIGN=resident,CUDAOPT_SWAT=1; args: /home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/opencl/test/dynamic-programming/swat/query3K1 /home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/opencl/test/dynamic-programming/swat/sampledb3K1
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+build ok
+== acceptance (1 repetition per variant)
+variant diag exit 0
+variant diag+o1 exit 0
+variant queued exit 0
+variant queued+o1 exit 0
+variant resident exit 0
+variant resident+o1 exit 0
+variant diag: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant diag+o1: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant queued: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant queued+o1: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant resident: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant resident+o1: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+diag+o1,1,60.448926
+queued,1,33.368575
+queued+o1,1,33.331214
+resident,1,26.087440
+resident+o1,1,26.046994
+diag,1,60.499353
+queued,2,33.383645
+queued+o1,2,33.329000
+resident,2,26.112595
+resident+o1,2,26.067879
+diag,2,60.381505
+diag+o1,2,60.231138
+queued+o1,3,33.331819
+resident,3,26.090620
+resident+o1,3,26.063230
+diag,3,60.528338
+diag+o1,3,60.475027
+queued,3,33.382230
+resident,4,26.101190
+resident+o1,4,26.061225
+diag,4,60.340599
+diag+o1,4,60.520442
+queued,4,33.374640
+queued+o1,4,33.354850
+resident+o1,5,26.049009
+diag,5,60.500567
+diag+o1,5,60.439431
+queued,5,33.393950
+queued+o1,5,33.344810
+resident,5,26.091310
+variant diag: n=5 median total    60.499 ms  min    60.341  max    60.528  speedup vs variant diag: 1.00x
+variant diag+o1: n=5 median total    60.449 ms  min    60.231  max    60.520  speedup vs variant diag: 1.00x
+variant queued: n=5 median total    33.382 ms  min    33.369  max    33.394  speedup vs variant diag: 1.81x
+variant queued+o1: n=5 median total    33.332 ms  min    33.329  max    33.355  speedup vs variant diag: 1.82x
+variant resident: n=5 median total    26.091 ms  min    26.087  max    26.113  speedup vs variant diag: 2.32x
+variant resident+o1: n=5 median total    26.061 ms  min    26.047  max    26.068  speedup vs variant diag: 2.32x
+[swat] finished ok Sun Dec 20 07:45:04 PM EST 2026
+[crc] start Sun Dec 20 07:45:04 PM EST 2026
+stage crc on hudson.ftpn.ornl.gov Sun Dec 20 07:45:04 PM EST 2026; branch cuda-optimized; variants: 0 1 2; args: -i /home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/data/inputs/crc_medium.dat -a
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+build ok
+== acceptance (1 repetition per variant)
+variant 0 exit 0
+variant 1 exit 0
+variant 2 exit 0
+variant 0: ACCEPT (SUCCESS: 0 pages differ from serial slice-by-8)
+variant 1: ACCEPT (SUCCESS: 0 pages differ from serial slice-by-8)
+variant 2: ACCEPT (SUCCESS: 0 pages differ from serial slice-by-8)
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+1,1,41.121248
+2,1,0.614166
+0,1,37.925645
+2,2,0.615495
+0,2,37.900145
+1,2,37.774932
+0,3,37.926645
+1,3,37.719581
+2,3,0.612860
+1,4,37.692101
+2,4,0.615555
+0,4,37.931420
+2,5,0.613030
+0,5,37.908474
+1,5,34.291131
+variant 0: n=5 median total    37.926 ms  min    37.900  max    37.931  speedup vs variant 0: 1.00x
+variant 1: n=5 median total    37.720 ms  min    34.291  max    41.121  speedup vs variant 0: 1.01x
+variant 2: n=5 median total     0.614 ms  min     0.613  max     0.616  speedup vs variant 0: 61.75x
+[crc] finished ok Sun Dec 20 07:45:30 PM EST 2026
+[hmm] start Sun Dec 20 07:45:30 PM EST 2026
+stage hmm on hudson.ftpn.ornl.gov Sun Dec 20 07:45:31 PM EST 2026; branch cuda-optimized; variants: 0 1 2; args: -n 120 -v n
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+build ok
+== acceptance (1 repetition per variant)
+variant 0 exit 0
+variant 1 exit 0
+variant 2 exit 0
+variant 0: ACCEPT (own check SUCCESS, log-likelihood -301.027924 vs common design -301.027924, relative difference 0.00e+00, analytic -301.029999)
+variant 1: ACCEPT (own check SUCCESS, log-likelihood -301.027924 vs common design -301.027924, relative difference 0.00e+00, analytic -301.029999)
+variant 2: ACCEPT (own check SUCCESS, log-likelihood -301.027863 vs common design -301.027924, relative difference 2.03e-07, analytic -301.029999)
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+1,1,70.892663
+2,1,38.211225
+0,1,123.981788
+2,2,38.222209
+0,2,124.574245
+1,2,72.204007
+0,3,124.341655
+1,3,70.997106
+2,3,38.207055
+1,4,71.170489
+2,4,38.236639
+0,4,124.152801
+2,5,38.181628
+0,5,123.695299
+1,5,72.226078
+variant 0: n=5 median total   124.153 ms  min   123.695  max   124.574  speedup vs variant 0: 1.00x
+variant 1: n=5 median total    71.170 ms  min    70.893  max    72.226  speedup vs variant 0: 1.74x
+variant 2: n=5 median total    38.211 ms  min    38.182  max    38.237  speedup vs variant 0: 3.25x
+[hmm] finished ok Sun Dec 20 07:45:52 PM EST 2026
+[lud] start Sun Dec 20 07:45:52 PM EST 2026
+stage lud on hudson.ftpn.ornl.gov Sun Dec 20 07:45:53 PM EST 2026; branch cuda-optimized; variants: 0 1 2; args: -i /home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/opencl/test/dense-linear-algebra/lud/2048.dat
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+build ok
+== acceptance (1 repetition per variant)
+variant 0 exit 2
+variant 1 exit 2
+variant 2 exit 2
+variant 0: REJECT (got: no result line; baseline: )
+variant 1: REJECT (got: no result line; baseline: )
+variant 2: REJECT (got: no result line; baseline: )
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+1,1,
+2,1,
+0,1,
+2,2,
+0,2,
+1,2,
+0,3,
+1,3,
+2,3,
+1,4,
+2,4,
+0,4,
+2,5,
+0,5,
+1,5,
+[lud] finished ok Sun Dec 20 07:45:53 PM EST 2026
+stages still to do: 0
+campaign job 71407 ends Sun Dec 20 07:45:53 PM EST 2026
