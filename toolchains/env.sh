@@ -59,3 +59,20 @@ export NVHPC_SYSTEM_ROOT="${NVHPC_SYSTEM_ROOT:-/opt/nvidia/hpc_sdk/Linux_x86_64/
 if [ -d "$NVHPC_SYSTEM_ROOT" ]; then _d="$NVHPC_SYSTEM_ROOT"; else _d="$ACC_PREFIX/Linux_x86_64/$NVHPC_VER"; fi
 export NVHPC_ROOT="${NVHPC_ROOT:-$_d}"
 export NVHPC_CUDA_ROOT="${NVHPC_CUDA_ROOT:-$NVHPC_ROOT/cuda/$NVHPC_CUDA_VER}"
+
+# --- HIP (two toolchains; see toolchains/README.md) ------------------------------------------------
+#   HIP on NVIDIA GPUs: hipcc (or nvcc with the HIP headers) compiles HIP source against the CUDA toolkit; needs a HIP install that
+#                       contains include/hip/nvidia_detail (ROCm's hip-dev package does) and the CUDA of $NVHPC_CUDA_ROOT.
+#   HIP-CPU:            header-only HIP runtime for x86 (github.com/ROCm/HIP-CPU), installed by toolchains/install-hip-cpu.sh.
+if [ -z "${HIP_PATH:-}" ]; then
+  for _h in /opt/rocm "$(ls -d /opt/rocm-* 2>/dev/null | sort -V | tail -1)" "$APPS_DIR/hip-$SYSTEM_NAME"; do
+    [ -n "$_h" ] && [ -d "$_h/include/hip" ] && HIP_PATH="$_h" && break
+  done
+fi
+# HIP headers and hipify-perl copied from a ROCm install (ROCm 7.0.1, MIT license) for hosts that have no ROCm; see PROVENANCE there.
+export HIP_HEADERS="${HIP_HEADERS:-$APPS_DIR/hip-headers-rocm7.0.1}"
+[ -z "${HIP_PATH:-}" ] && [ -d "$HIP_HEADERS/include/hip" ] && HIP_PATH="$HIP_HEADERS"
+export HIP_PATH="${HIP_PATH:-/opt/rocm}"
+export HIPCC="${HIPCC:-$HIP_PATH/bin/hipcc}"
+export HIPCPU_PREFIX="${HIPCPU_PREFIX:-$APPS_DIR/hipcpu-$SYSTEM_NAME}"
+unset _h

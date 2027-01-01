@@ -7,6 +7,7 @@
 #   (a Slurm chain job resubmits itself on 75). --end-epoch is the job end time; no new app is started with less than --reserve seconds left.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$HERE/toolchains/env.sh"
+source "$HERE/scripts/hip_lib.sh"   # hip_args: how the HIP configurations were built in the campaign job
 OUT="$HERE/omp/results/perf-final-$(date +%Y%m%d-%H%M%S)"; ONLY=""; LAUNCHES=3; DEVICES="cpu gpu"; DEADLINE=""; END_EPOCH=""; RESERVE=900; CFGS_ARG=""; THREADS=128; REPS=10; WARM=2; TMO=900
 while [ $# -gt 0 ]; do case $1 in --outdir) OUT=$2; shift 2;; --only) ONLY=$2; shift 2;; --launches) LAUNCHES=$2; shift 2;; --devices) DEVICES=$2; shift 2;; --deadline) DEADLINE=$2; shift 2;; --end-epoch) END_EPOCH=$2; shift 2;; --reserve) RESERVE=$2; shift 2;; --cfgs) CFGS_ARG=$2; shift 2;; --threads) THREADS=$2; shift 2;; --reps) REPS=$2; shift 2;; --warmup) WARM=$2; shift 2;; --timeout) TMO=$2; shift 2;; *) shift;; esac; done
 mkdir -p "$OUT/done"; cp "$HERE/omp/results/PROTOCOL-final.md" "$OUT/" 2>/dev/null; cp "$HERE/omp/results/LAUNCH-CONFIGS.md" "$OUT/" 2>/dev/null
@@ -48,6 +49,8 @@ for a in $APPS; do
     case " ${CFGS_ARG:-} " in *" opencl-lutconst "*) make -C "$HERE/opencl/${CDIR[$a]}" build CRC_LUT=constant >"$OUT/$a.opencl-lutconst.build.log" 2>&1 || echo "BLOCKED_BUILD opencl-lutconst $a" | tee -a "$OUT/blocked.txt";; esac
   fi
   case " ${CFGS_ARG:-} " in *" sycl "*) make -C "$HERE/sycl/${CDIR[$a]}" build >"$OUT/$a.sycl.build.log" 2>&1 || echo "BLOCKED_BUILD sycl $a" | tee -a "$OUT/blocked.txt";; esac
+  case " ${CFGS_ARG:-} " in *" hip "*) hip_args $a nvidia; env "${HIPENV[@]}" make -C "$HERE/hip/${CDIR[$a]}" -j8 build HIP_BACKEND=nvidia >"$OUT/$a.hip.build.log" 2>&1 || echo "BLOCKED_BUILD hip $a" | tee -a "$OUT/blocked.txt";; esac
+  case " ${CFGS_ARG:-} " in *" hip-cpu "*) hip_args $a cpu; rm -rf "$HERE/hip/${CDIR[$a]}/build-cpu"; env "${HIPENV[@]}" make -C "$HERE/hip/${CDIR[$a]}" -j8 build HIP_BACKEND=cpu >"$OUT/$a.hip-cpu.build.log" 2>&1 || echo "BLOCKED_BUILD hip-cpu $a" | tee -a "$OUT/blocked.txt";; esac
 done
 for a in $APPS; do
   [ -e "$OUT/done/$a" ] && continue
@@ -59,6 +62,8 @@ run_cfg() {  # app dev(cpu|gpu) cfg launch
   local a=$1 dv=$2 cfg=$3 L=$4 key="$1/$2/$3" log="$OUT/$1.$3.$2.$4.log" rc dev b af line st
   [ "$cfg" = opencl-intel ] && [ "$dv" = gpu ] && return   # Intel CPU OpenCL runtime: CPU cells only
   [ "$cfg" = cuda ] && [ "$dv" = cpu ] && return           # CUDA: GPU cells only
+  [ "$cfg" = hip ] && [ "$dv" = cpu ] && return            # HIP on NVIDIA: GPU cells only
+  [ "$cfg" = hip-cpu ] && [ "$dv" = gpu ] && return        # HIP-CPU: CPU cells only
   # labelled design variants, GPU only: crc with the original constant-memory table, swat with the reference's single resident kernel
   if [[ $cfg == *-lutconst ]]; then { [ "$a" = crc ] && [ "$dv" = gpu ]; } || return 0; fi
   if [[ $cfg == *-resident ]]; then { [ "$a" = swat ] && [ "$dv" = gpu ]; } || return 0; fi
@@ -83,6 +88,10 @@ run_cfg() {  # app dev(cpu|gpu) cfg launch
       env SWAT_DESIGN=resident $pin timeout $TMO make -C "$HERE/cuda/${CDIR[$a]}" run GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
     sycl-resident)
       env SWAT_DESIGN=resident $pin timeout $TMO make -C "$HERE/sycl/${CDIR[$a]}" run SYCL_DEVICE=$dv GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
+    hip)
+      hip_args $a nvidia; env "${HIPENV[@]}" $pin timeout $TMO make -C "$HERE/hip/${CDIR[$a]}" run HIP_BACKEND=nvidia GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
+    hip-cpu)   # HIP-CPU: header-only HIP runtime on the pinned cpuset; its thread pool follows the affinity mask
+      hip_args $a cpu; env "${HIPENV[@]}" $pin timeout $TMO make -C "$HERE/hip/${CDIR[$a]}" run HIP_BACKEND=cpu DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
     cuda)
       env $pin timeout $TMO make -C "$HERE/cuda/${CDIR[$a]}" run GPU_INDEX=$GPU DWARF_REPEATS=$REPS DWARF_WARMUP=$WARM RUN_ARGS="${CARGS[$a]}" >"$log" 2>&1; rc=$?;;
     sycl)      # the CPU device is Intel's CPU runtime, which takes its worker count from the affinity mask
@@ -102,7 +111,7 @@ run_cfg() {  # app dev(cpu|gpu) cfg launch
   if [ $rc = 97 ]; then st=WRONG_DEVICE; skip="$skip$key "
   elif [ $rc = 124 ]; then st=TIMEOUT; skip="$skip$key "
   elif [ -z "$line" ]; then st=BLOCKED_RUNTIME; skip="$skip$key "
-  elif [[ " openacc cuda sycl " == *" $cfg "* ]] && ! { [ "$(f device)" = "$dv" ] || { [ $dv = cpu ] && [ "$(f device)" = multicore ]; }; }; then st=WRONG_DEVICE; skip="$skip$key "
+  elif [[ " openacc cuda sycl hip hip-cpu " == *" $cfg "* ]] && ! { [ "$(f device)" = "$dv" ] || { [ $dv = cpu ] && [ "$(f device)" = multicore ]; }; }; then st=WRONG_DEVICE; skip="$skip$key "
   elif [ "$(f valid)" != 1 ]; then st=FAIL_VALIDATION
   else st=OK; fi
   local lb=${b%%:*} fb=${b##*:} la=${af%%:*} fa=${af##*:}

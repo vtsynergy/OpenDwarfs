@@ -10,6 +10,7 @@ does, and is controlled only by environment variables, so retargeting never need
 | `install-openacc-nvhpc-module.sh` | nothing (verifies `module load nvhpc/25.5`, writes `$ACC_PREFIX/env.sh`) | `$ACC_PREFIX` (`~/.local/apps/openacc-<host>`) | preferred where a module exists |
 | `install-openacc-nvhpc-download.sh` | NVIDIA HPC SDK from developer.download.nvidia.com (~15 GB) | `$ACC_PREFIX` | fallback for machines without the module |
 | `install-opencl-pocl.sh` | PoCL (x86 CPU OpenCL); links NVIDIA's ICD | `$OCL_PREFIX` (`~/.local/apps/opencl-<host>`) | NVIDIA OpenCL itself is part of the driver |
+| `install-hip-cpu.sh` | HIP-CPU (header-only HIP runtime for x86, experimental); needs network | `$HIPCPU_PREFIX` (`~/.local/apps/hipcpu-<host>`) | HIP on NVIDIA GPUs needs no install here: it uses `hipcc` and the HIP headers of a ROCm install (`$HIP_PATH`) with the CUDA of NVHPC |
 
 ## Retargeting (what to change)
 * **Different NVIDIA GPU:** `GPU_ARCH_SM=80` (A100) / `90` (H100), `GPU_NAME=a100`. The omp build also knows
