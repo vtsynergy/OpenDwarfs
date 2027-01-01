@@ -1,0 +1,4 @@
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+MatchStringGPUSync,4,94.486,32,14,64,0
+trace_back2,4,8.028,32,1,1,0
+setZero,28,1.604,16,1,128,0

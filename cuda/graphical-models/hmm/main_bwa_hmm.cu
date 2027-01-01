@@ -152,6 +152,13 @@ float *ones_s_d;                    /* Length <symbols> array of 1s on GPU */
 /************************************************************************/
 /* [FIX-HMM-SCRATCH] one dot-product scratch per run_hmm_bwa call (was allocated per dot_production call; the OpenCL original never released it) */
 static float *g_psum, *g_psum_d;
+/* [OPT] CUDAOPT_HMM (branch cuda-optimized): 1 = no wait after each launch and no zeroing copy in dot_production; 2 = also the dot products stay on the device (one-block kernel) and the following kernels read the scalar from device memory,
+ * so a time step no longer needs a host round trip; the forward scale factors are copied back once per forward pass.  0 = common design. */
+static int cudaopt_hmm() { static int l = -1; if (l < 0) { const char* e = getenv("CUDAOPT_HMM"); l = e ? atoi(e) : 0; } return l; }
+#define OPT_LAUNCH() do { if (cudaopt_hmm() >= 1) { CUDA_CHECK_LAUNCH(); } else { CUDA_SYNC_LAUNCH(); } } while (0)
+#define OPT_SYNC() do { if (cudaopt_hmm() < 1) { CUDA_CHECK(cudaDeviceSynchronize()); } } while (0)
+static float *scale_d = 0, *tmp_d = 0;                 /* device scalars: forward scale factors (length) and one working scalar */
+#define SCAL(p) (cudaopt_hmm() >= 2 ? (const float*)(p) : (const float*)0)
 
 float dot_production(int n, float *paramA, int offsetA, float *paramB, int offsetB)
 {
@@ -176,17 +183,19 @@ float dot_production(int n, float *paramA, int offsetA, float *paramB, int offse
 	/* for the sum reduction on CPU */
 	float *partialSum = g_psum;
 	float *partialSum_d = g_psum_d;
+	if (cudaopt_hmm() < 1) {
 	memset(partialSum, 0, n * sizeof(float));
 
 	/* set partialSum_d to all zeros */
 	CUDA_CHECK(cudaMemcpy(partialSum_d, partialSum, sizeof(float) * n, cudaMemcpyHostToDevice));
 	CUDA_CHECK(cudaDeviceSynchronize());
+	}   /* [OPT-1] the kernel writes every one of the n partial sums, so the zeroing copy is not needed */
 
 	s_dot_kernel_naive<<<DWARF_NBLOCKS(n), DWARF_LS>>>(n, paramA, offsetA, paramB, offsetB, partialSum_d);
-	CUDA_SYNC_LAUNCH();
+	OPT_LAUNCH();
 
 	CUDA_CHECK(cudaMemcpy(partialSum, partialSum_d, sizeof(float) * n, cudaMemcpyDeviceToHost));
-	CUDA_CHECK(cudaDeviceSynchronize());
+	OPT_SYNC();
 
 	for(i = 0; i < n; i++)
 	{
@@ -194,6 +203,15 @@ float dot_production(int n, float *paramA, int offsetA, float *paramB, int offse
 	}
 
 	return result;
+}
+
+/* [OPT-2] level 2: the dot product is computed on the device into out_d and a placeholder is returned; the kernels that use the value get SCAL(out_d) and read it themselves */
+static float dot_scalar(int n, float *A, int offA, float *B, int offB, float *out_d)
+{
+	if (cudaopt_hmm() < 2) return dot_production(n, A, offA, B, offB);
+	dot_sum_dev<<<1, 256>>>(n, A, offA, B, offB, out_d);
+	CUDA_CHECK_LAUNCH();
+	return 1.0f;
 }
 
 /************************************************************************/
@@ -211,11 +229,11 @@ void mat_vec_mul(char trans, int m, int n, float *A, int lda, float *x, int offs
 	if(trans == 't')
 	{
 		mvm_trans_kernel_naive<<<DWARF_NBLOCKS((lda == m) ? m : n), DWARF_LS>>>(m, n, A, lda, x, offsetX, y, offsetY);
-		CUDA_SYNC_LAUNCH();
+		OPT_LAUNCH();
 	} else
 	{
 		mvm_non_kernel_naive<<<DWARF_NBLOCKS((lda == m) ? m : n), DWARF_LS>>>(m, n, A, lda, x, offsetX, y, offsetY);
-		CUDA_SYNC_LAUNCH();
+		OPT_LAUNCH();
 	}
 
 }
@@ -246,21 +264,21 @@ float calc_alpha()
 	//                                                 ones_n_d,
 	//                                                 obs[0]);
 	init_alpha_dev<<<nblocks, threads_per_block>>>(b_d, pi_d, nstates, alpha_d, ones_n_d, obs[0]);
-	CUDA_SYNC_LAUNCH();
+	OPT_LAUNCH();
 
 	/* Sum alpha values to get scaling factor */
-	scale[0] = dot_production(nstates, alpha_d, 0, ones_n_d, 0);
+	scale[0] = dot_scalar(nstates, alpha_d, 0, ones_n_d, 0, scale_d);
 
 	/* Scale alpha values */
 	// scale_alpha_dev<<<nblocks, threads_per_block>>>(    nstates, 
 	//                                                     alpha_d, 
 	//                                                     scale[0]);
 	int tmp = 0;
-	scale_alpha_dev<<<nblocks, threads_per_block>>>(nstates, alpha_d, tmp, scale[0]);
-	CUDA_SYNC_LAUNCH();
+	scale_alpha_dev<<<nblocks, threads_per_block>>>(nstates, alpha_d, tmp, scale[0], SCAL(scale_d));
+	OPT_LAUNCH();
 
 	/* Initilialize log likelihood */
-	log_lik = log10((double)scale[0]);
+	if (cudaopt_hmm() < 2) log_lik = log10((double)scale[0]);
 
 	/* Calculate the rest of the alpha variables */
 	for (t = 1; t < length; t++) {
@@ -283,21 +301,26 @@ float calc_alpha()
 		//                                                 obs[t]);
 
 		calc_alpha_dev<<<nblocks, threads_per_block>>>(nstates, alpha_d, offset_cur, b_d, obs[t]);
-		CUDA_SYNC_LAUNCH();
+		OPT_LAUNCH();
 
 		/* Sum alpha values to get scaling factor */
-		scale[t] = dot_production(nstates, alpha_d, offset_cur, ones_n_d, 0);
+		scale[t] = dot_scalar(nstates, alpha_d, offset_cur, ones_n_d, 0, scale_d + t);
 
 		/* Scale alpha values */
 		// scale_alpha_dev<<<nblocks, threads_per_block>>>(nstates, 
 		//                                                alpha_d + offset_cur, 
 		//                                                 scale[t]);
-		scale_alpha_dev<<<nblocks, threads_per_block>>>(nstates, alpha_d, offset_cur, scale[t]);
-		CUDA_SYNC_LAUNCH();
+		scale_alpha_dev<<<nblocks, threads_per_block>>>(nstates, alpha_d, offset_cur, scale[t], SCAL(scale_d + t));
+		OPT_LAUNCH();
 		/* Update log likelihood */
-		log_lik += log10((double)scale[t]);
+		if (cudaopt_hmm() < 2) log_lik += log10((double)scale[t]);
 	}
 
+	if (cudaopt_hmm() >= 2) {   /* [OPT-2] one copy of the scale factors per forward pass; the likelihood is summed in the same order as in the common design */
+		CUDA_CHECK(cudaMemcpy(scale, scale_d, sizeof(float) * length, cudaMemcpyDeviceToHost));
+		log_lik = log10((double)scale[0]);
+		for (t = 1; t < length; t++) log_lik += log10((double)scale[t]);
+	}
 	return log_lik;
 }
 
@@ -318,8 +341,8 @@ int calc_beta()
 	//                                                 ((length - 1) * nstates),
 	//                                                 scale[length - 1]);
 	offset  = ((length - 1) * nstates);
-	init_beta_dev<<<nblocks, threads_per_block>>>(nstates, beta_d, offset, scale[length - 1]);
-	CUDA_SYNC_LAUNCH();
+	init_beta_dev<<<nblocks, threads_per_block>>>(nstates, beta_d, offset, scale[length - 1], SCAL(scale_d + length - 1));
+	OPT_LAUNCH();
 
 
 	/* Calculate the rest of the beta variables */
@@ -332,8 +355,8 @@ int calc_beta()
 		//                                                 nstates, 
 		//                                                 obs[t+1], 
 		//                                                 t);
-		calc_beta_dev<<<nblocks, threads_per_block>>>(beta_d, b_d, scale[t], nstates, obs[t+1], t);
-		CUDA_SYNC_LAUNCH();
+		calc_beta_dev<<<nblocks, threads_per_block>>>(beta_d, b_d, scale[t], nstates, obs[t+1], t, SCAL(scale_d + t));
+		OPT_LAUNCH();
 
 		/* Multiply transposed A matrix by beta(t) */
 		// mat_vec_mul( 'T', nstates, nstates, 1.0f, a_d, nstates, 
@@ -372,7 +395,7 @@ void calc_gamma_sum()
 		// nstates,
 		// t);
 		calc_gamma_dev<<<nblocks, threads_per_block>>>(gamma_sum_d, alpha_d, beta_d, nstates, t);
-		CUDA_SYNC_LAUNCH();
+		OPT_LAUNCH();
 	}
 
 }
@@ -401,8 +424,7 @@ int calc_xi_sum()
 	for (t = 0; t < length - 1; t++) {
 
 		/* Calculate denominator */
-		sum_ab = dot_production(nstates, alpha_d, t * nstates, 
-				beta_d, t * nstates);
+		sum_ab = dot_scalar(nstates, alpha_d, t * nstates, beta_d, t * nstates, tmp_d);
 
 		/* Calculate xi sum */
 		// calc_xi_dev<<<grid, threads>>>( xi_sum_d,
@@ -414,8 +436,8 @@ int calc_xi_sum()
 		// nstates,
 		// obs[t+1],
 		// t);
-		calc_xi_dev<<<dim3(nblocks, nblocks), dim3(BLOCK_DIM, BLOCK_DIM)>>>(xi_sum_d, a_d, b_d, alpha_d, beta_d, sum_ab, nstates, obs[t+1], t);
-		CUDA_SYNC_LAUNCH();
+		calc_xi_dev<<<dim3(nblocks, nblocks), dim3(BLOCK_DIM, BLOCK_DIM)>>>(xi_sum_d, a_d, b_d, alpha_d, beta_d, sum_ab, nstates, obs[t+1], t, SCAL(tmp_d));
+		OPT_LAUNCH();
 	}
 
 	return 0;
@@ -434,8 +456,8 @@ int estimate_a()
 
 
 	/* Calculate denominator */
-	sum_ab = dot_production(nstates, alpha_d, (length - 1) * nstates, 
-			beta_d, (length - 1) * nstates);
+	sum_ab = dot_scalar(nstates, alpha_d, (length - 1) * nstates, 
+			beta_d, (length - 1) * nstates, tmp_d);
 
 	/* Calculate new value of A */
 	// est_a_dev<<<grid, threads>>>(   a_d,
@@ -446,8 +468,8 @@ int estimate_a()
 	// sum_ab,
 	// nstates,
 	// length);
-	est_a_dev<<<dim3(nblocks, nblocks), dim3(BLOCK_DIM, BLOCK_DIM)>>>(a_d, alpha_d, beta_d, xi_sum_d, gamma_sum_d, sum_ab, nstates, length);
-	CUDA_SYNC_LAUNCH();
+	est_a_dev<<<dim3(nblocks, nblocks), dim3(BLOCK_DIM, BLOCK_DIM)>>>(a_d, alpha_d, beta_d, xi_sum_d, gamma_sum_d, sum_ab, nstates, length, SCAL(tmp_d));
+	OPT_LAUNCH();
 
 	/* Sum rows of A to get scaling values */
 	// mat_vec_mul( 'T', nstates, nstates, 1.0f, a_d, nstates, 
@@ -461,7 +483,7 @@ int estimate_a()
 	// c_d,
 	// nstates);
 	scale_a_dev<<<dim3(nblocks, nblocks), dim3(BLOCK_DIM, BLOCK_DIM)>>>(a_d, c_d, nstates);
-	CUDA_SYNC_LAUNCH();
+	OPT_LAUNCH();
 
 	return 0;
 }
@@ -490,8 +512,7 @@ int estimate_b()
 	for (t = 0; t < length; t++) {
 
 		/* Calculate denominator */
-		sum_ab = dot_production(nstates, alpha_d, t * nstates, 
-				beta_d, t * nstates);
+		sum_ab = dot_scalar(nstates, alpha_d, t * nstates, beta_d, t * nstates, tmp_d);
 
 		/* Accumulate B values */
 		// acc_b_dev<<<grid, threads>>>(   b_d, 
@@ -502,15 +523,15 @@ int estimate_b()
 		// nsymbols, 
 		// obs[t], 
 		// t);
-		acc_b_dev<<<dim3(grid_x, grid_y), dim3(BLOCK_DIM, BLOCK_DIM)>>>(b_d, alpha_d, beta_d, sum_ab, nstates, nsymbols, obs[t], t);
-		CUDA_SYNC_LAUNCH();
+		acc_b_dev<<<dim3(grid_x, grid_y), dim3(BLOCK_DIM, BLOCK_DIM)>>>(b_d, alpha_d, beta_d, sum_ab, nstates, nsymbols, obs[t], t, SCAL(tmp_d));
+		OPT_LAUNCH();
 
 	}
 
 	/* Re-estimate B values */
 	// est_b_dev<<<grid, threads>>>(b_d, gamma_sum_d, nstates, nsymbols);
 	est_b_dev<<<dim3(grid_x, grid_y), dim3(BLOCK_DIM, BLOCK_DIM)>>>(b_d, gamma_sum_d, nstates, nsymbols);
-	CUDA_SYNC_LAUNCH();
+	OPT_LAUNCH();
 
 
 	/* Sum rows of B to get scaling values */
@@ -526,7 +547,7 @@ int estimate_b()
 	// nstates,
 	// nsymbols);
 	scale_b_dev<<<dim3(grid_x, grid_y), dim3(BLOCK_DIM, BLOCK_DIM)>>>(b_d, c_d, nstates, nsymbols);
-	CUDA_SYNC_LAUNCH();
+	OPT_LAUNCH();
 
 	return 0;
 }    
@@ -540,7 +561,7 @@ int estimate_pi()
 	int nblocks;
 
 	/* Calculate denominator */
-	sum_ab = dot_production(nstates, alpha_d, 0, beta_d, 0);
+	sum_ab = dot_scalar(nstates, alpha_d, 0, beta_d, 0, tmp_d);
 
 	/* Estimate Pi values */
 	threads_per_block = MAX_THREADS_PER_BLOCK;
@@ -551,8 +572,8 @@ int estimate_pi()
 	// beta_d, 
 	// sum_ab, 
 	// nstates);
-	est_pi_dev<<<nblocks, threads_per_block>>>(pi_d, alpha_d, beta_d, sum_ab, nstates);
-	CUDA_SYNC_LAUNCH();
+	est_pi_dev<<<nblocks, threads_per_block>>>(pi_d, alpha_d, beta_d, sum_ab, nstates, SCAL(tmp_d));
+	OPT_LAUNCH();
 
 	return 0;
 }
@@ -615,6 +636,8 @@ float run_hmm_bwa(  Hmm *hmm,
 	CUDA_CHECK(cudaMalloc((void**)&ones_s_d, sizeof(float) * nsymbols));
 	g_psum = (float*) memalign(64, nstates * sizeof(float));
 	CUDA_CHECK(cudaMalloc((void**)&g_psum_d, sizeof(float) * nstates));
+	CUDA_CHECK(cudaMalloc((void**)&scale_d, sizeof(float) * (length + 1)));   /* [OPT-2] device scalars */
+	CUDA_CHECK(cudaMalloc((void**)&tmp_d, sizeof(float)));
 
 	/* Transfer device data */
 	CUDA_CHECK(cudaMemcpy(a_d, a, sizeof(float) * nstates * nstates, cudaMemcpyHostToDevice));
@@ -632,7 +655,7 @@ float run_hmm_bwa(  Hmm *hmm,
 
 	// init_ones_dev<<<nblocks, threads_per_block>>>(ones_s_d, nsymbols);
 	init_ones_dev<<<nblocks, threads_per_block>>>(ones_s_d, nsymbols);
-	CUDA_SYNC_LAUNCH();
+	OPT_LAUNCH();
 
 	/* Run BWA for either max iterations or until threshold is reached */
 	for (iter = 0; iter < iterations; iter++) {
@@ -701,6 +724,8 @@ float run_hmm_bwa(  Hmm *hmm,
 	cudaFree(ones_n_d);
 	cudaFree(ones_s_d);
 	cudaFree(g_psum_d);
+	cudaFree(scale_d);
+	cudaFree(tmp_d);
 	free(g_psum);
 
 

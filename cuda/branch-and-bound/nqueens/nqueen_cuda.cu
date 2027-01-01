@@ -45,6 +45,26 @@ inline int bit_scan(unsigned int x)
 }
 
 
+/* [OPT] CUDA-optimized variants (branch cuda-optimized), selected at run time by CUDAOPT_NQUEENS; 0 is the common design.
+ *   1  [OPT-1] no cudaDeviceSynchronize after the copies and after each launch: kernels run asynchronously, so the host enumerates the next batch while the device searches
+ *   2  [OPT-2] also upload only the rows of the parameter block that the host fills (4 + board_size - level of the 36 rows)
+ *   3  [OPT-3] also keep the two host blocks in persistent pinned memory (allocated once, reused by every repetition) */
+static int cudaopt_level() { static int l = -1; if (l < 0) { const char* e = getenv("CUDAOPT_NQUEENS"); l = e ? atoi(e) : 0; } return l; }
+#define OPT_SYNC() do { if (cudaopt_level() < 1) { CUDA_CHECK(cudaDeviceSynchronize()); } } while (0)
+#define OPT_LAUNCH_SYNC() do { if (cudaopt_level() < 1) { CUDA_SYNC_LAUNCH(); } else { CUDA_CHECK_LAUNCH(); } } while (0)
+template <class T> struct HostBlock {      /* zero-initialised host array; pinned and persistent when [OPT-3] is on */
+	T* p; size_t n; bool pinned;
+	HostBlock(size_t count, int slot) : p(0), n(count), pinned(cudaopt_level() >= 3) {
+		static T* keep[2] = {0, 0}; static size_t keep_n[2] = {0, 0};
+		if (pinned) {
+			if (!keep[slot] || keep_n[slot] < count) { if (keep[slot]) cudaFreeHost(keep[slot]); CUDA_CHECK(cudaHostAlloc((void**)&keep[slot], count * sizeof(T), cudaHostAllocDefault)); keep_n[slot] = count; memset(keep[slot], 0, count * sizeof(T)); }
+			p = keep[slot];
+		} else { p = (T*)malloc(count * sizeof(T)); if (!p) throw CLError(4); memset(p, 0, count * sizeof(T)); }   /* explicit zero fill, as the std::vector of the common design does (calloc would defer the zeroing and make variant 0 faster than the common design) */
+	}
+	~HostBlock() { if (!pinned) free(p); }
+	T& operator[](size_t i) { return p[i]; }
+};
+
 long long NQueenSolver::Compute(int board_size, long long* unique)
 {
 	// estimate amount of levels need to be computed on the device
@@ -66,6 +86,9 @@ long long NQueenSolver::Compute(int board_size, long long* unique)
 	if(level > 11) {
 		level = 11;
 	}
+	/* [OPT-4] CUDAOPT_NQUEENS_LEVEL: rows searched on the device. The common design offloads 11 of the 14 rows, so the host enumerates only about 250 partial boards and every launch is one block of
+	 * 256 threads (one of 132 SMs); a smaller value moves rows to the host enumeration and gives the device many more, shorter items. Counts are integers, so the result is unchanged. */
+	if(const char* lv = getenv("CUDAOPT_NQUEENS_LEVEL")) { int l = atoi(lv); if(l >= 1 && l <= 11 && l <= board_size - 2) level = l; }
 
 //	std::cerr << "start: " << clock() << "\n";
 
@@ -107,8 +130,9 @@ long long NQueenSolver::Compute(int board_size, long long* unique)
 		CUDA_CHECK(cudaMalloc((void**)&m_SolverInfo[i].m_GlobalIndex, sizeof(int)));
 	}
 
-	std::vector<unsigned int> mask_vector(max_pitch * (4 + 32));
-	std::vector<unsigned int> results(max_pitch * 4);
+	HostBlock<unsigned int> mask_vector(max_pitch * (4 + 32), 0);
+	HostBlock<unsigned int> results(max_pitch * 4, 1);
+	const size_t up_rows = cudaopt_level() >= 2 ? (size_t)((4 + board_size - level) < (4 + 32) ? (4 + board_size - level) : (4 + 32)) : (size_t)(4 + 32);
 	std::vector<bool> forbidden_written(threads.size());
 
 	long long solutions = 0;
@@ -226,7 +250,7 @@ long long NQueenSolver::Compute(int board_size, long long* unique)
 
 						// get data from the device
 						CUDA_CHECK(cudaMemcpy(&results[0], m_SolverInfo[device_idx].m_ResultBuffer, max_pitch * sizeof(int) * 4, cudaMemcpyDeviceToHost));
-						CUDA_CHECK(cudaDeviceSynchronize());
+						OPT_SYNC();
 						//CHECK_ERROR(err);
 
 						//if(m_bProfiling) {
@@ -260,25 +284,25 @@ long long NQueenSolver::Compute(int board_size, long long* unique)
 
 					if(!forbidden_written[device_idx]) {
 						CUDA_CHECK(cudaMemcpy(m_SolverInfo[device_idx].m_ForbiddenBuffer, forbidden + board_size - level - 1, (level + 1) * sizeof(int), cudaMemcpyHostToDevice));
-						CUDA_CHECK(cudaDeviceSynchronize());
+						OPT_SYNC();
 						//CHECK_ERROR(err);
 						forbidden_written[device_idx] = true;
 					}
 
-					CUDA_CHECK(cudaMemcpy(m_SolverInfo[device_idx].m_ParamBuffer, &mask_vector[0], max_pitch * sizeof(int) * (4 + 32), cudaMemcpyHostToDevice));
-					CUDA_CHECK(cudaDeviceSynchronize());
+					CUDA_CHECK(cudaMemcpy(m_SolverInfo[device_idx].m_ParamBuffer, &mask_vector[0], max_pitch * sizeof(int) * up_rows, cudaMemcpyHostToDevice));
+					OPT_SYNC();
 					//CHECK_ERROR(err);
 
 					size_t work_dim = m_SolverInfo[device_idx].m_nThreads;
 					int num_threads_ = (int)work_dim;
 					CUDA_CHECK(cudaMemcpy(m_SolverInfo[device_idx].m_GlobalIndex, &num_threads_, sizeof(int), cudaMemcpyHostToDevice));
-					CUDA_CHECK(cudaDeviceSynchronize());
+					OPT_SYNC();
 
 					{ /* 1-D launch of work_dim threads in blocks of 256 */
 						dim3 gridDim_((unsigned int)(work_dim / DWARF_WG_ALG)), blockDim_(DWARF_WG_ALG);
 						if(use_nqueen1) nqueen1<<<gridDim_, blockDim_>>>(arg_board_size, arg_level, arg_threads, arg_pitch, (uint*)m_SolverInfo[device_idx].m_ParamBuffer, (uint*)m_SolverInfo[device_idx].m_ResultBuffer, (const uint*)m_SolverInfo[device_idx].m_ForbiddenBuffer, m_SolverInfo[device_idx].m_GlobalIndex);
 						else nqueen<<<gridDim_, blockDim_>>>(arg_board_size, arg_level, arg_threads, arg_pitch, (uint*)m_SolverInfo[device_idx].m_ParamBuffer, (uint*)m_SolverInfo[device_idx].m_ResultBuffer, (const uint*)m_SolverInfo[device_idx].m_ForbiddenBuffer, m_SolverInfo[device_idx].m_GlobalIndex);
-						CUDA_SYNC_LAUNCH();
+						OPT_LAUNCH_SYNC();
 						dev_pending = true;
 					}
 
@@ -358,7 +382,7 @@ long long NQueenSolver::Compute(int board_size, long long* unique)
 
 				// get data from the device
 				CUDA_CHECK(cudaMemcpy(&results[0], m_SolverInfo[device_idx].m_ResultBuffer, max_pitch * sizeof(int) * 4, cudaMemcpyDeviceToHost));
-				CUDA_CHECK(cudaDeviceSynchronize());
+				OPT_SYNC();
 				//CHECK_ERROR(err);
 
 				//if(m_bProfiling) {
@@ -393,13 +417,13 @@ long long NQueenSolver::Compute(int board_size, long long* unique)
 
 			if(!forbidden_written[device_idx]) {
 				CUDA_CHECK(cudaMemcpy(m_SolverInfo[device_idx].m_ForbiddenBuffer, forbidden + board_size - level - 1, (level + 1) * sizeof(int), cudaMemcpyHostToDevice));
-				CUDA_CHECK(cudaDeviceSynchronize());
+				OPT_SYNC();
 				//CHECK_ERROR(err);
 				forbidden_written[device_idx] = true;
 			}
 
-			CUDA_CHECK(cudaMemcpy(m_SolverInfo[device_idx].m_ParamBuffer, &mask_vector[0], max_pitch * sizeof(int) * (4 + 32), cudaMemcpyHostToDevice));
-			CUDA_CHECK(cudaDeviceSynchronize());
+			CUDA_CHECK(cudaMemcpy(m_SolverInfo[device_idx].m_ParamBuffer, &mask_vector[0], max_pitch * sizeof(int) * up_rows, cudaMemcpyHostToDevice));
+			OPT_SYNC();
 			//CHECK_ERROR(err);
 
 			size_t work_dim = t_size < m_SolverInfo[device_idx].m_nThreads ? t_size : m_SolverInfo[device_idx].m_nThreads;
@@ -407,13 +431,13 @@ long long NQueenSolver::Compute(int board_size, long long* unique)
 
 			int num_threads_ = (int)work_dim;
 			CUDA_CHECK(cudaMemcpy(m_SolverInfo[device_idx].m_GlobalIndex, &num_threads_, sizeof(int), cudaMemcpyHostToDevice));
-			CUDA_CHECK(cudaDeviceSynchronize());
+			OPT_SYNC();
 
 			{ /* 1-D launch of work_dim threads in blocks of 256 */
 				dim3 gridDim_((unsigned int)(work_dim / DWARF_WG_ALG)), blockDim_(DWARF_WG_ALG);
 				if(use_nqueen1) nqueen1<<<gridDim_, blockDim_>>>(arg_board_size, arg_level, arg_threads, arg_pitch, (uint*)m_SolverInfo[device_idx].m_ParamBuffer, (uint*)m_SolverInfo[device_idx].m_ResultBuffer, (const uint*)m_SolverInfo[device_idx].m_ForbiddenBuffer, m_SolverInfo[device_idx].m_GlobalIndex);
 				else nqueen<<<gridDim_, blockDim_>>>(arg_board_size, arg_level, arg_threads, arg_pitch, (uint*)m_SolverInfo[device_idx].m_ParamBuffer, (uint*)m_SolverInfo[device_idx].m_ResultBuffer, (const uint*)m_SolverInfo[device_idx].m_ForbiddenBuffer, m_SolverInfo[device_idx].m_GlobalIndex);
-				CUDA_SYNC_LAUNCH();
+				OPT_LAUNCH_SYNC();
 				dev_pending = true;
 			}
 
@@ -473,7 +497,7 @@ long long NQueenSolver::Compute(int board_size, long long* unique)
 			int idx=0;
 			// get data from the device
 			CUDA_CHECK(cudaMemcpy(&results[0], m_SolverInfo[idx].m_ResultBuffer, max_pitch * sizeof(int) * 4, cudaMemcpyDeviceToHost));
-			CUDA_CHECK(cudaDeviceSynchronize());
+			OPT_SYNC();
 			//CHECK_ERROR(err);
 
 			//if(m_bProfiling) {

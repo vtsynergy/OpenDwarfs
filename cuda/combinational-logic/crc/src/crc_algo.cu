@@ -146,6 +146,10 @@ void usage()
 	exit(0);
 }
 
+/* [OPT] CUDAOPT_CRC (branch cuda-optimized): 1 = page-lock the input and result arrays once, before the timed repetitions, so that the 1,024 small copies are truly asynchronous and the host
+ * no longer waits for each kernel (a device-to-host copy into pageable memory blocks until the kernel has finished); 2 = additionally one launch for all pages (pages per launch = number of pages).  0 = common design. */
+static int cudaopt_crc() { static int l = -1; if (l < 0) { const char* e = getenv("CUDAOPT_CRC"); l = e ? atoi(e) : 0; } return l; }
+
 int main(int argc, char** argv)
 {
 	size_t maxSize=DATA_SIZE,global_size,local_size;
@@ -274,6 +278,7 @@ int main(int argc, char** argv)
 	{
 		if(verbosity) printf("Executing with block size #%u of %u: %u\n",h+1,num_block_sizes,num_parallel_crcs[h]);
 
+		if(cudaopt_crc() >= 2) num_parallel_crcs[h] = num_pages;
 		num_blocks = num_pages/num_parallel_crcs[h];
 		if(num_pages % num_parallel_crcs[h] != 0)
 		{
@@ -295,6 +300,8 @@ int main(int argc, char** argv)
 			CUDA_CHECK(cudaMalloc((void**)&dev_input[i], sizeof(char)*page_size*num_parallel_crcs[h]));
 			CUDA_CHECK(cudaMalloc((void**)&dev_output[i], sizeof(int)*num_parallel_crcs[h]));
 		}
+
+		if(cudaopt_crc() >= 1) { CUDA_CHECK(cudaHostRegister(h_num, (size_t)num_pages*page_size, cudaHostRegisterDefault)); CUDA_CHECK(cudaHostRegister(ocl_remainders, sizeof(int)*(size_t)num_pages, cudaHostRegisterDefault)); }
 
 		for(l=0; l<num_kernels; l++)
 		{
@@ -394,6 +401,7 @@ int main(int argc, char** argv)
 #ifdef ENABLE_TIMER
 		TIMER_DEST
 #endif
+			if(cudaopt_crc() >= 1) { CUDA_CHECK(cudaHostUnregister(h_num)); CUDA_CHECK(cudaHostUnregister(ocl_remainders)); }
 			for(i=0; i<num_blocks; i++)
 			{
 				CUDA_CHECK(cudaFree(dev_input[i]));

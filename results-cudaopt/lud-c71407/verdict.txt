@@ -1,0 +1,3 @@
+variant 0: REJECT (got: no result line; baseline: )
+variant 1: REJECT (got: no result line; baseline: )
+variant 2: REJECT (got: no result line; baseline: )

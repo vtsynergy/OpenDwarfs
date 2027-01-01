@@ -1,0 +1,28 @@
+host hudson.ftpn.ornl.gov Thu Dec 24 05:19:12 AM EST 2026
+Cuda compilation tools, release 12.9, V12.9.86
+Build cuda_12.9.r12.9/compiler.36037853_0
+NVIDIA H100 NVL, 620.70.06
+math libs include root: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux
+include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/include -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include/cufftmp
+library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib/stubs -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib/stubs -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib/stubs -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib/stubs
+nvJitLink dirs: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/stubs /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/stubs 
+libnvJitLink runtime library: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/stubs/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12.9.86
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink_static.a
+[cublas] built
+cublas 120901 sgemm ok
+[cufft] built
+cufft impulse ok
+[cusparse] built
+cusparse 12510 spmv ok
+[cusolver] built
+cusolver 11.7.5 getrf without pivoting: info=0, L21=0.5 (expect 0.5)
+[thrustcub] built
+thrust sort+reduce 500500, cub reduce 500500 (expect 500500, both) ok
+[graphs] built
+graph of 10 launches x5 = 50 (expect 50) ok; cooperative launch 1, SMs 132
+probe finished: /home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/results-cudaopt/probe-c71504/probe.txt

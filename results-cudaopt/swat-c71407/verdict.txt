@@ -1,0 +1,6 @@
+variant diag: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant diag+o1: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant queued: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant queued+o1: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant resident: ACCEPT (SUCCESS: best score of the last pair 8574.0)
+variant resident+o1: ACCEPT (SUCCESS: best score of the last pair 8574.0)

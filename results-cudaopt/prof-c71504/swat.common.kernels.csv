@@ -1,0 +1,4 @@
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+MatchStringDiag,24572,95.147,32,14,64,0
+trace_back2,4,8.099,32,1,1,0
+setZero,28,1.608,16,1,128,0

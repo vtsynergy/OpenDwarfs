@@ -1,0 +1,136 @@
+campaign job 74324 on hudson.ftpn.ornl.gov at Fri Dec 25 08:35:25 PM EST 2026; branch cuda-optimized
+[improved] build ok
+[probe] done earlier
+[kmeans] done earlier
+[nqueens] done earlier
+[swat] done earlier
+[crc] done earlier
+[hmm] done earlier
+[lud] done earlier
+[prof] done earlier
+[nqlevel] done earlier
+[improved] start Fri Dec 25 08:36:44 PM EST 2026
+improved stage on hudson.ftpn.ornl.gov Fri Dec 25 08:36:44 PM EST 2026; branch cuda-optimized
+opencl/nqueens: ok {'./nqueen_cl.cpp': (1, 1)}
+opencl/crc: ok {'src/crc_algo.c': (1,)}
+sycl/nqueens: ok {'./nqueen_sycl.cpp': (1, 1)}
+sycl/crc: ok {'src/crc_algo.cpp': (1,)}
+omp/nqueens: ok {'./nqueens.cpp': (1, 1)}
+omp/crc: ok {'src/crc_algo.c': (1,)}
+openacc/nqueens: ok {'./nqueens.cpp': (1, 1)}
+openacc/crc: ok {'src/crc_algo.c': (1,)}
+nqueens opencl common   round 1: 249.370312 ms valid True
+nqueens opencl improved round 1: 190.526969 ms valid True
+nqueens opencl improved round 2: 187.142452 ms valid True
+nqueens opencl common   round 2: 256.05862 ms valid True
+nqueens opencl common   round 3: 258.399689 ms valid True
+nqueens opencl improved round 3: 193.530008 ms valid True
+nqueens opencl improved round 4: 196.977926 ms valid True
+nqueens opencl common   round 4: 259.480112 ms valid True
+nqueens opencl common   round 5: 257.799929 ms valid True
+nqueens opencl improved round 5: 169.553677 ms valid True
+nqueens sycl common   round 1: 187.299298 ms valid True
+nqueens sycl improved round 1: 126.653314 ms valid True
+nqueens sycl improved round 2: 126.336042 ms valid True
+nqueens sycl common   round 2: 183.230531 ms valid True
+nqueens sycl common   round 3: 182.719084 ms valid True
+nqueens sycl improved round 3: 126.775135 ms valid True
+nqueens sycl improved round 4: 123.913818 ms valid True
+nqueens sycl common   round 4: 182.194334 ms valid True
+nqueens sycl common   round 5: 184.904339 ms valid True
+nqueens sycl improved round 5: 125.933864 ms valid True
+nqueens openacc common   round 1: 192.733614 ms valid True
+nqueens openacc improved round 1: 125.127802 ms valid True
+nqueens openacc improved round 2: 125.872649 ms valid True
+nqueens openacc common   round 2: 190.708674 ms valid True
+nqueens openacc common   round 3: 194.03922 ms valid True
+nqueens openacc improved round 3: 131.532252 ms valid True
+nqueens openacc improved round 4: 128.604939 ms valid True
+nqueens openacc common   round 4: 194.81663 ms valid True
+nqueens openacc common   round 5: 194.663874 ms valid True
+nqueens openacc improved round 5: 130.232897 ms valid True
+nqueens omp-clang common   round 1: 179.781999 ms valid True
+nqueens omp-clang improved round 1: 121.767823 ms valid True
+nqueens omp-clang improved round 2: 119.308473 ms valid True
+nqueens omp-clang common   round 2: 178.584134 ms valid True
+nqueens omp-clang common   round 3: 177.929994 ms valid True
+nqueens omp-clang improved round 3: 119.54068 ms valid True
+nqueens omp-clang improved round 4: 122.63418 ms valid True
+nqueens omp-clang common   round 4: 181.269256 ms valid True
+nqueens omp-clang common   round 5: 178.227491 ms valid True
+nqueens omp-clang improved round 5: 118.794874 ms valid True
+nqueens omp-nvhpc common   round 1: 195.185292 ms valid True
+nqueens omp-nvhpc improved round 1: 127.072986 ms valid True
+nqueens omp-nvhpc improved round 2: 126.203034 ms valid True
+nqueens omp-nvhpc common   round 2: 193.467094 ms valid True
+nqueens omp-nvhpc common   round 3: 194.349217 ms valid True
+nqueens omp-nvhpc improved round 3: 132.006565 ms valid True
+nqueens omp-nvhpc improved round 4: 131.822829 ms valid True
+nqueens omp-nvhpc common   round 4: 194.815574 ms valid True
+nqueens omp-nvhpc common   round 5: 197.843639 ms valid True
+nqueens omp-nvhpc improved round 5: 133.057578 ms valid True
+crc opencl common   round 1: 36.036094 ms valid True
+crc opencl improved round 1: 1.089854 ms valid True
+crc opencl improved round 2: 1.1435 ms valid True
+crc opencl common   round 2: 35.993879 ms valid True
+crc opencl common   round 3: 37.076027 ms valid True
+crc opencl improved round 3: 1.137294 ms valid True
+crc opencl improved round 4: 1.139659 ms valid True
+crc opencl common   round 4: 36.311661 ms valid True
+crc opencl common   round 5: 36.696974 ms valid True
+crc opencl improved round 5: 1.141744 ms valid True
+crc sycl common   round 1: 40.427436 ms valid True
+crc sycl improved round 1: 0.713011 ms valid True
+crc sycl improved round 2: 0.711026 ms valid True
+crc sycl common   round 2: 40.311665 ms valid True
+crc sycl common   round 3: 40.2671 ms valid True
+crc sycl improved round 3: 0.710641 ms valid True
+crc sycl improved round 4: 0.71224 ms valid True
+crc sycl common   round 4: 40.442196 ms valid True
+crc sycl common   round 5: 40.691798 ms valid True
+crc sycl improved round 5: 0.711161 ms valid True
+crc openacc common   round 1: 41.821492 ms valid True
+crc openacc improved round 1: 0.955548 ms valid True
+crc openacc improved round 2: 0.953342 ms valid True
+crc openacc common   round 2: 41.672091 ms valid True
+crc openacc common   round 3: 41.770872 ms valid True
+crc openacc improved round 3: 0.956418 ms valid True
+crc openacc improved round 4: 0.958087 ms valid True
+crc openacc common   round 4: 41.58214 ms valid True
+crc openacc common   round 5: 41.617226 ms valid True
+crc openacc improved round 5: 0.950873 ms valid True
+crc omp-clang common   round 1: 153.68421 ms valid True
+crc omp-clang improved round 1: 0.873757 ms valid True
+crc omp-clang improved round 2: 0.885417 ms valid True
+crc omp-clang common   round 2: 137.305783 ms valid True
+crc omp-clang common   round 3: 152.823843 ms valid True
+crc omp-clang improved round 3: 0.886287 ms valid True
+crc omp-clang improved round 4: 0.897192 ms valid True
+crc omp-clang common   round 4: 151.695879 ms valid True
+crc omp-clang common   round 5: 146.312045 ms valid True
+crc omp-clang improved round 5: 0.887512 ms valid True
+crc omp-nvhpc common   round 1: 44.819381 ms valid True
+crc omp-nvhpc improved round 1: 0.732831 ms valid True
+crc omp-nvhpc improved round 2: 0.732896 ms valid True
+crc omp-nvhpc common   round 2: 45.25119 ms valid True
+crc omp-nvhpc common   round 3: 45.16714 ms valid True
+crc omp-nvhpc improved round 3: 0.733116 ms valid True
+crc omp-nvhpc improved round 4: 0.733986 ms valid True
+crc omp-nvhpc common   round 4: 44.645921 ms valid True
+crc omp-nvhpc common   round 5: 45.124764 ms valid True
+crc omp-nvhpc improved round 5: 0.731426 ms valid True
+
+summary (median of the per-round medians; ratio = common / improved)
+nqueens  opencl     common    257.800 ms  improved    190.527 ms  ratio   1.35x  all runs valid: True
+nqueens  sycl       common    183.231 ms  improved    126.336 ms  ratio   1.45x  all runs valid: True
+nqueens  openacc    common    194.039 ms  improved    128.605 ms  ratio   1.51x  all runs valid: True
+nqueens  omp-clang  common    178.584 ms  improved    119.541 ms  ratio   1.49x  all runs valid: True
+nqueens  omp-nvhpc  common    194.816 ms  improved    131.823 ms  ratio   1.48x  all runs valid: True
+crc      opencl     common     36.312 ms  improved      1.140 ms  ratio  31.86x  all runs valid: True
+crc      sycl       common     40.427 ms  improved      0.711 ms  ratio  56.85x  all runs valid: True
+crc      openacc    common     41.672 ms  improved      0.956 ms  ratio  43.61x  all runs valid: True
+crc      omp-clang  common    151.696 ms  improved      0.886 ms  ratio 171.16x  all runs valid: True
+crc      omp-nvhpc  common     45.125 ms  improved      0.733 ms  ratio  61.57x  all runs valid: True
+[improved] finished ok Fri Dec 25 08:40:31 PM EST 2026
+stages still to do: 0
+campaign job 74324 ends Fri Dec 25 08:40:31 PM EST 2026

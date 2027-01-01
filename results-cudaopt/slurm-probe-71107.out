@@ -1,0 +1,18 @@
+host hudson.ftpn.ornl.gov Sun Dec 20 11:16:35 AM EST 2026
+Cuda compilation tools, release 12.9, V12.9.86
+Build cuda_12.9.r12.9/compiler.36037853_0
+NVIDIA H100 NVL, 620.70.06
+math libs include root: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux
+include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/include -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include/cufftmp
+library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib/stubs -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib/stubs -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib/stubs -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib/stubs
+[cublas] built
+cublas 120901 sgemm ok
+[cufft] built
+cufft impulse ok
+[cusparse] BUILD FAILED: /usr/bin/ld: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib/libcusparse.so: undefined reference to `__nvJitLinkGetErrorLogSize_12_9@libnvJitLink.so.12'
+[cusolver] BUILD FAILED: /usr/bin/ld: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/lib/libcusparse.so: undefined reference to `__nvJitLinkGetErrorLogSize_12_9@libnvJitLink.so.12'
+[thrustcub] built
+thrust sort+reduce 500500, cub reduce 500500 (expect 500500, both) ok
+[graphs] built
+graph of 10 launches x5 = 50 (expect 50) ok; cooperative launch 1, SMs 132
+probe finished: /home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/results-cudaopt/probe-71107/probe.txt

@@ -1,0 +1,2 @@
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+crc32_slice8,4,0.130,30,128,128,0

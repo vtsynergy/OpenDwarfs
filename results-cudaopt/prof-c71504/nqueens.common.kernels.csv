@@ -1,0 +1,3 @@
+kernel,instances,total_ms,registers,grid_x,block_x,local_bytes_per_thread
+nqueen,24,259.322,32,1,256,0
+nqueen1,4,36.976,38,1,256,0

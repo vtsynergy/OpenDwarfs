@@ -1,0 +1,29 @@
+host hudson.ftpn.ornl.gov Sun Dec 20 11:16:51 AM EST 2026; branch cuda-optimized; input /home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/opencl/test/dense-linear-algebra/kmeans/819200.txt
+cuBLAS: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include/cublas_v2.h , /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib/libcublas.so
+build ok
+== acceptance (1 repetition, same input; compare with variant 0)
+variant 0 exit 0
+variant 1 exit 0
+variant 2 exit 0
+baseline: iterations 20 rmse 5891.0 centroids 5 own check True
+variant 1: iterations 20 (baseline 20), rmse 5891.0 (rel. diff 0.00e+00), max centroid diff 4.160, own check True -> REJECT
+variant 2: iterations 20 (baseline 20), rmse 5891.0 (rel. diff 0.00e+00), max centroid diff 4.160, own check True -> REJECT
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+1,1,14.444941
+2,1,15.741021
+0,1,102.265450
+2,2,15.659316
+0,2,102.074699
+1,2,14.341170
+0,3,102.495077
+1,3,14.371880
+2,3,15.688561
+1,4,14.368255
+2,4,15.671351
+0,4,101.500629
+2,5,15.691131
+0,5,102.169901
+1,5,14.356901
+variant 0: n=5 median total   102.17 ms  min   101.50  max   102.50  speedup vs variant 0: 1.00x
+variant 1: n=5 median total    14.37 ms  min    14.34  max    14.44  speedup vs variant 0: 7.11x
+variant 2: n=5 median total    15.69 ms  min    15.66  max    15.74  speedup vs variant 0: 6.51x

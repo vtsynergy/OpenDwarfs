@@ -11,6 +11,10 @@
 /* [VAR-SWAT-DESIGN] per-diagonal launches with a wait after each (default, the form every model expresses); SWAT_DESIGN=resident keeps the OpenCL reference single resident kernel, =queued waits once at the end */
 static int swat_mode_env() { const char *m = getenv("SWAT_DESIGN"); int d = (!m || !strcmp(m, "diag")) ? 1 : !strcmp(m, "resident") ? 0 : !strcmp(m, "queued") ? 2 : -1; if (d < 0) { fprintf(stderr, "SWAT_DESIGN must be diag, resident or queued\n"); exit(2); } printf("swat design: %s\n", d == 1 ? "diag" : d == 0 ? "resident" : "queued"); return d; }
 static const int swat_mode = swat_mode_env();
+/* [OPT-1] (branch cuda-optimized, CUDAOPT_SWAT=1): no device-wide wait after the 7 zeroing kernels, after the copies, and after the trace-back kernel of each sequence pair. All work is on the default stream, so the
+ * order is unchanged; the host waits only where the diagonal loop (SWAT_DESIGN) or the final read-back needs it. 0 = common design. */
+static int cudaopt_swat() { static int l = -1; if (l < 0) { const char *e = getenv("CUDAOPT_SWAT"); l = e ? atoi(e) : 0; } return l; }
+#define OPT_LAUNCH() do { if (cudaopt_swat() >= 1) { CUDA_CHECK_LAUNCH(); } else { CUDA_SYNC_LAUNCH(); } } while (0)
 
 /*************************************************************
  **************** Version 1 **********************************
@@ -309,28 +313,28 @@ int main(int argc, char ** argv)
 		//use a kernel to initialize the matrix (free-size: DWARF_LS threads/block, the kernel guards index<arraySize)
 		arraySize = DPMatrixSize * sizeof(char);
 		setZero<<<DWARF_NBLOCKS(arraySize), DWARF_LS>>>((char*)pathFlagD, arraySize);
-		CUDA_SYNC_LAUNCH();
+		OPT_LAUNCH();
 		setZero<<<DWARF_NBLOCKS(arraySize), DWARF_LS>>>((char*)extFlagD, arraySize);
-		CUDA_SYNC_LAUNCH();
+		OPT_LAUNCH();
 
 		arraySize = matrixIniNum * sizeof(float);
 		setZero<<<DWARF_NBLOCKS(arraySize), DWARF_LS>>>((char*)nGapDistD, arraySize);
-		CUDA_SYNC_LAUNCH();
+		OPT_LAUNCH();
 		setZero<<<DWARF_NBLOCKS(arraySize), DWARF_LS>>>((char*)hGapDistD, arraySize);
-		CUDA_SYNC_LAUNCH();
+		OPT_LAUNCH();
 		setZero<<<DWARF_NBLOCKS(arraySize), DWARF_LS>>>((char*)vGapDistD, arraySize);
-		CUDA_SYNC_LAUNCH();
+		OPT_LAUNCH();
 
 		arraySize = sizeof(MAX_INFO) * mfThreadNum;
 		setZero<<<DWARF_NBLOCKS(arraySize), DWARF_LS>>>((char*)maxInfoD, arraySize);
-		CUDA_SYNC_LAUNCH();
+		OPT_LAUNCH();
 
 		arraySize = sizeof(int);
 		setZero<<<DWARF_NBLOCKS(arraySize), DWARF_LS>>>((char*)mutexMem, arraySize);
-		CUDA_SYNC_LAUNCH();
+		OPT_LAUNCH();
 
 		//copy input sequences to device
-#define SWAT_COPY(dst, src, bytes, kind) do { CUDA_CHECK(cudaMemcpy(dst, src, bytes, kind)); CUDA_CHECK(cudaDeviceSynchronize()); } while (0)
+#define SWAT_COPY(dst, src, bytes, kind) do { CUDA_CHECK(cudaMemcpy(dst, src, bytes, kind)); if (cudaopt_swat() < 1) { CUDA_CHECK(cudaDeviceSynchronize()); } } while (0)
 		SWAT_COPY(seq1D, seq1, (rowNum - 1) * sizeof(char), cudaMemcpyHostToDevice);
 		SWAT_COPY(seq2D, seq2, (columnNum - 1) * sizeof(char), cudaMemcpyHostToDevice);
 		SWAT_COPY(diffPosD, diffPos, launchNum * sizeof(int), cudaMemcpyHostToDevice);
@@ -368,7 +372,7 @@ int main(int argc, char ** argv)
 		//record time
 		timerStart();
 		trace_back2<<<1, 1>>>(pathFlagD, extFlagD, diffPosD, seq1D, seq2D, outSeq1D, outSeq2D, maxInfoD, (int)mfThreadNum);
-		CUDA_SYNC_LAUNCH();
+		OPT_LAUNCH();
 		//record time
 		timerEnd();
 		strTime.traceBackTime += elapsedTime();

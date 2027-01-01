@@ -1,0 +1,61 @@
+stage nqabl on hudson.ftpn.ornl.gov Fri Dec 25 08:41:24 PM EST 2026; branch cuda-optimized; variants: common@CUDAOPT_NQUEENS=0 l8only@CUDAOPT_NQUEENS=0,CUDAOPT_NQUEENS_LEVEL=8 l8async@CUDAOPT_NQUEENS=1,CUDAOPT_NQUEENS_LEVEL=8 l8rows@CUDAOPT_NQUEENS=2,CUDAOPT_NQUEENS_LEVEL=8 l8pinned@CUDAOPT_NQUEENS=3,CUDAOPT_NQUEENS_LEVEL=8 l11rows@CUDAOPT_NQUEENS=2; args: 14
+math include dirs: -I/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/math_libs/12.9/targets/x86_64-linux/include 
+math library dirs: -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib -L/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib -Xlinker -rpath -Xlinker /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/math_libs/12.9/targets/x86_64-linux/lib 
+libnvJitLink runtime library: /opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/stubs/libnvJitLink.so
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/REDIST/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12.9.86
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink.so.12
+/opt/nvidia/hpc_sdk/Linux_x86_64/25.7/cuda/12.9/targets/x86_64-linux/lib/libnvJitLink_static.a
+build ok
+== acceptance (1 repetition per variant)
+variant common exit 0
+variant l8only exit 0
+variant l8async exit 0
+variant l8rows exit 0
+variant l8pinned exit 0
+variant l11rows exit 0
+variant common: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l8only: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l8async: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l8rows: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l8pinned: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+variant l11rows: ACCEPT (SUCCESS: 365596/45752 vs CPU reference 365596/45752)
+== timing (interleaved, 5 rounds, DWARF_REPEATS=10 DWARF_WARMUP=2, pinned like the timed matrix)
+l8only,1,123.223610
+l8async,1,125.083626
+l8rows,1,89.415835
+l8pinned,1,13.447158
+l11rows,1,155.800436
+common,1,193.053501
+l8async,2,119.488547
+l8rows,2,89.110765
+l8pinned,2,13.469258
+l11rows,2,157.622666
+common,2,193.240550
+l8only,2,121.389857
+l8rows,3,90.869769
+l8pinned,3,13.450792
+l11rows,3,156.909120
+common,3,193.624493
+l8only,3,123.651740
+l8async,3,122.165819
+l8pinned,4,13.447263
+l11rows,4,158.605538
+common,4,195.065379
+l8only,4,121.581649
+l8async,4,121.926581
+l8rows,4,90.655412
+l11rows,5,159.901905
+common,5,192.788882
+l8only,5,122.286370
+l8async,5,121.044874
+l8rows,5,88.177888
+l8pinned,5,13.446017
+variant common: n=5 median total   193.241 ms  min   192.789  max   195.065  speedup vs variant common: 1.00x
+variant l11rows: n=5 median total   157.623 ms  min   155.800  max   159.902  speedup vs variant common: 1.23x
+variant l8async: n=5 median total   121.927 ms  min   119.489  max   125.084  speedup vs variant common: 1.58x
+variant l8only: n=5 median total   122.286 ms  min   121.390  max   123.652  speedup vs variant common: 1.58x
+variant l8pinned: n=5 median total    13.447 ms  min    13.446  max    13.469  speedup vs variant common: 14.37x
+variant l8rows: n=5 median total    89.416 ms  min    88.178  max    90.870  speedup vs variant common: 2.16x

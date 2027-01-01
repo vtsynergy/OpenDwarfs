@@ -54,3 +54,11 @@ temp/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# ---- cuda-optimized run artifacts (keep logs, csv and text; drop profiler dumps and built probes) ----
+results-cudaopt/**/*.sqlite
+results-cudaopt/**/*.ncu-rep
+results-cudaopt/**/*.nsys-rep
+results-cudaopt/**/work/
+results-cudaopt/**/tmp/
+results-cudaopt/**/kmeans_ref

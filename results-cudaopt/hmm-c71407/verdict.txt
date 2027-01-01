@@ -1,0 +1,3 @@
+variant 0: ACCEPT (own check SUCCESS, log-likelihood -301.027924 vs common design -301.027924, relative difference 0.00e+00, analytic -301.029999)
+variant 1: ACCEPT (own check SUCCESS, log-likelihood -301.027924 vs common design -301.027924, relative difference 0.00e+00, analytic -301.029999)
+variant 2: ACCEPT (own check SUCCESS, log-likelihood -301.027863 vs common design -301.027924, relative difference 2.03e-07, analytic -301.029999)
