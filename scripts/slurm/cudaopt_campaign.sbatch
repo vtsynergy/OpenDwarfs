@@ -7,6 +7,6 @@
 #SBATCH --gres=gpu:2
 #SBATCH --mem=0
 #SBATCH --time=04:00:00
-#SBATCH --output=/home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/results-cudaopt/slurm-campaign-%j.out
-REPO=${REPO:-/home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt}
+#SBATCH --output=/home/nabayanc/SOURCES/OpenDwarfs2.0/results-cudaopt/slurm-campaign-%j.out
+REPO=${REPO:-/home/nabayanc/SOURCES/OpenDwarfs2.0}
 "$REPO/scripts/cudaopt/campaign.sh"

@@ -7,6 +7,6 @@
 #SBATCH --exclusive
 #SBATCH --gres=gpu:1
 #SBATCH --time=00:20:00
-#SBATCH --output=/home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt/results-cudaopt/slurm-probe-%j.out
-REPO=${REPO:-/home/nabayanc/SOURCES/OpenDwarfs2.0-cuda-opt}
+#SBATCH --output=/home/nabayanc/SOURCES/OpenDwarfs2.0/results-cudaopt/slurm-probe-%j.out
+REPO=${REPO:-/home/nabayanc/SOURCES/OpenDwarfs2.0}
 "$REPO/scripts/cudaopt/libs_probe.sh" "$REPO/results-cudaopt/probe-$SLURM_JOB_ID"
